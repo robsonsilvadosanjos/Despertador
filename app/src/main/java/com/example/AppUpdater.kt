@@ -26,7 +26,7 @@ sealed interface UpdateCheckResult {
         val releaseNotes: String,
         val assetName: String?,
         val assetSizeBytes: Long,
-        val downloadUrl: String,
+        val downloadUrl: String?,
         val releaseUrl: String
     ) : UpdateCheckResult
 
@@ -52,7 +52,8 @@ object AppUpdater {
         currentVersionName: String = BuildConfig.VERSION_NAME
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val cleanRepo = ReminderPreferences.normalizeGithubRepo(repoSlug)
-        if (!cleanRepo.contains("/") || cleanRepo.split("/").size != 2) {
+        val segments = cleanRepo.split("/")
+        if (segments.size != 2 || segments.any { it.isBlank() || it.contains("..") }) {
             return@withContext UpdateCheckResult.Error(
                 "Informe um repositório válido no formato usuario/repositorio."
             )
@@ -116,7 +117,7 @@ object AppUpdater {
                     releaseNotes = releaseNotes,
                     assetName = apkAssetName,
                     assetSizeBytes = apkSizeBytes,
-                    downloadUrl = apkDownloadUrl ?: releaseUrl,
+                    downloadUrl = apkDownloadUrl,
                     releaseUrl = releaseUrl
                 )
             } else {
@@ -142,25 +143,36 @@ object AppUpdater {
         onProgress: (Float, Long, Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
+        var destinationFile: File? = null
         try {
-            val fileName = assetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+            if (!downloadUrl.startsWith("https://", ignoreCase = true)) {
+                return@withContext Result.failure(Exception("Link de download inválido (requer HTTPS)."))
+            }
+
+            val rawName = assetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }?.let { File(it).name }
                 ?: "despertador-7h-${latestTag.replace("[^a-zA-Z0-9._-]".toRegex(), "_")}.apk"
+            val fileName = rawName.replace("[^a-zA-Z0-9._-]".toRegex(), "_")
+                .ifBlank { "despertador-7h-update.apk" }
 
             val targetDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
                 ?: File(context.cacheDir, "updates")
             if (!targetDir.exists()) {
                 targetDir.mkdirs()
             }
-            val destinationFile = File(targetDir, fileName)
+            val destFile = File(targetDir, fileName)
+            destinationFile = destFile
 
             var currentUrl = downloadUrl
             var redirects = 0
             while (redirects < 5) {
                 val urlObj = URL(currentUrl)
+                if (!urlObj.protocol.equals("https", ignoreCase = true)) {
+                    return@withContext Result.failure(Exception("Redirecionamento inseguro bloqueado."))
+                }
                 val conn = (urlObj.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 30000
-                    instanceFollowRedirects = true
+                    instanceFollowRedirects = false
                     setRequestProperty("User-Agent", "Despertador7h-Android/${BuildConfig.VERSION_NAME}")
                 }
                 val code = conn.responseCode
@@ -168,44 +180,64 @@ object AppUpdater {
                     val location = conn.getHeaderField("Location")
                     conn.disconnect()
                     if (!location.isNullOrBlank()) {
-                        currentUrl = location
+                        currentUrl = URL(urlObj, location).toString()
                         redirects++
                         continue
+                    } else {
+                        return@withContext Result.failure(Exception("Redirecionamento inválido do servidor."))
                     }
                 }
                 connection = conn
                 break
             }
 
-            val conn = connection ?: return@withContext Result.failure(Exception("Falha ao conectar para download."))
+            val conn = connection ?: return@withContext Result.failure(Exception("Muitos redirecionamentos ao baixar APK."))
             val responseCode = conn.responseCode
             if (responseCode !in 200..299) {
                 return@withContext Result.failure(Exception("Servidor retornou erro $responseCode ao baixar APK."))
             }
 
+            val contentType = conn.contentType.orEmpty()
+            if (contentType.contains("text/html", ignoreCase = true)) {
+                return@withContext Result.failure(Exception("O link não retornou um arquivo APK válido."))
+            }
+
             val totalBytes = conn.contentLengthLong
             var downloadedBytes = 0L
+            var lastReportTime = 0L
 
             conn.inputStream.use { input ->
-                FileOutputStream(destinationFile).use { output ->
+                FileOutputStream(destFile).use { output ->
                     val buffer = ByteArray(8192)
                     var bytesRead: Int
                     while (input.read(buffer).also { bytesRead = it } != -1) {
                         output.write(buffer, 0, bytesRead)
                         downloadedBytes += bytesRead
-                        val progress = if (totalBytes > 0) {
-                            (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
-                        } else {
-                            -1f
+                        val now = System.currentTimeMillis()
+                        if (now - lastReportTime >= 100L || (totalBytes > 0 && downloadedBytes >= totalBytes)) {
+                            lastReportTime = now
+                            val progress = if (totalBytes > 0) {
+                                (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+                            } else {
+                                -1f
+                            }
+                            withContext(Dispatchers.Main) {
+                                onProgress(progress, downloadedBytes, totalBytes)
+                            }
                         }
-                        onProgress(progress, downloadedBytes, totalBytes)
                     }
                     output.flush()
                 }
             }
 
-            Result.success(destinationFile)
+            if (destFile.length() == 0L) {
+                destFile.delete()
+                return@withContext Result.failure(Exception("O arquivo APK baixado está vazio."))
+            }
+
+            Result.success(destFile)
         } catch (e: Exception) {
+            destinationFile?.takeIf { it.exists() }?.delete()
             Result.failure(e)
         } finally {
             connection?.disconnect()
@@ -254,9 +286,13 @@ object AppUpdater {
     }
 
     private fun extractNumericParts(version: String): List<Int> {
-        return Regex("\\d+")
-            .findAll(version)
-            .mapNotNull { it.value.toIntOrNull() }
-            .toList()
+        val trimmed = version.trim()
+        val versionSegment =
+            Regex("(?i)(?:^|[^0-9a-z])v(\\d+(?:\\.\\d+)*)").find(trimmed)?.groupValues?.getOrNull(1)
+                ?: Regex("(\\d+(?:\\.\\d+)+)").find(trimmed)?.groupValues?.getOrNull(1)
+                ?: Regex("(\\d+)").find(trimmed)?.groupValues?.getOrNull(1)
+                ?: return emptyList()
+        return versionSegment.split(".")
+            .mapNotNull { it.toIntOrNull() }
     }
 }

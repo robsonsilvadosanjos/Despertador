@@ -11,7 +11,9 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -20,8 +22,32 @@ import androidx.core.app.ServiceCompat
 
 class AlarmService : Service() {
 
+    private val speechHandler = Handler(Looper.getMainLooper())
     private var mediaPlayer: MediaPlayer? = null
+    private var customAudioPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
+    private var speechHelper: SpeechHelper? = null
+    private var isDucking = false
+    private var currentSpeechText: String? = null
+    private var currentCustomAudioPath: String? = null
+    private var isAlarmActive = false
+
+    private val repeatSpeechRunnable = Runnable {
+        if (isAlarmActive) {
+            val audioPath = currentCustomAudioPath
+            if (!audioPath.isNullOrBlank()) {
+                val file = CustomAudioManager.getValidAudioFile(audioPath)
+                if (file != null) {
+                    playCustomAudioOnce(file)
+                    return@Runnable
+                }
+            }
+            val text = currentSpeechText
+            if (!text.isNullOrBlank()) {
+                speechHelper?.speak(text)
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -45,30 +71,44 @@ class AlarmService : Service() {
                 createNotificationChannel()
                 val notification = buildAlarmNotification(title, message, config.snoozeMinutes)
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ServiceCompat.startForeground(
-                        this,
-                        NOTIFICATION_ID,
-                        notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                    )
-                } else {
-                    startForeground(NOTIFICATION_ID, notification)
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ServiceCompat.startForeground(
+                            this,
+                            NOTIFICATION_ID,
+                            notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                        )
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                } catch (_: Exception) {
+                    // Fallback: continue trying to ring and surface AlarmActivity
                 }
 
+                isAlarmActive = true
                 startAlarmSound()
                 if (config.vibrate) {
                     startVibration()
                 }
+                if (config.speakPhrase) {
+                    val customFile = CustomAudioManager.getValidAudioFile(config.customAudioPath)
+                    if (customFile != null) {
+                        startCustomAudioLoop(customFile.absolutePath)
+                    } else {
+                        val phrase = buildSpeechPhrase(title, message)
+                        startSpeechLoop(phrase)
+                    }
+                }
                 launchAlarmScreen(title, message)
-                return START_STICKY
+                return START_NOT_STICKY
             }
         }
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Despertador Diário",
@@ -156,9 +196,12 @@ class AlarmService : Service() {
         val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: return
 
         try {
-            mediaPlayer = MediaPlayer().apply {
+            val player = MediaPlayer()
+            mediaPlayer = player
+            player.apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -167,44 +210,71 @@ class AlarmService : Service() {
                 )
                 setDataSource(this@AlarmService, alarmUri)
                 isLooping = true
-                prepare()
-                start()
+                setOnPreparedListener { mp ->
+                    if (mediaPlayer === mp) {
+                        val vol = if (isDucking) DUCKED_VOLUME else FULL_VOLUME
+                        try {
+                            mp.setVolume(vol, vol)
+                        } catch (_: Exception) {
+                        }
+                        mp.start()
+                    }
+                }
+                setOnErrorListener { mp, _, _ ->
+                    if (mediaPlayer === mp) {
+                        stopAlarmSound()
+                    }
+                    true
+                }
+                prepareAsync()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
+            stopAlarmSound()
         }
     }
 
     private fun stopAlarmSound() {
+        val player = mediaPlayer
+        mediaPlayer = null
         try {
-            mediaPlayer?.let {
+            player?.let {
                 if (it.isPlaying) {
                     it.stop()
                 }
+                it.reset()
                 it.release()
             }
         } catch (_: Exception) {
-        } finally {
-            mediaPlayer = null
+            try {
+                player?.release()
+            } catch (_: Exception) {
+            }
         }
     }
 
     private fun startVibration() {
         stopVibration()
-        vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            manager.defaultVibrator
+        val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            manager?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        } ?: return
+
+        if (!vib.hasVibrator()) return
+        vibrator = vib
 
         val pattern = longArrayOf(0L, 600L, 400L)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator?.vibrate(pattern, 0)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vib.vibrate(VibrationEffect.createWaveform(pattern, 0))
+            } else {
+                @Suppress("DEPRECATION")
+                vib.vibrate(pattern, 0)
+            }
+        } catch (_: Exception) {
+            vibrator = null
         }
     }
 
@@ -217,7 +287,138 @@ class AlarmService : Service() {
         }
     }
 
+    private fun buildSpeechPhrase(title: String, message: String): String {
+        val cleanTitle = title.trim()
+        val cleanMessage = message.trim()
+        return when {
+            cleanTitle.isEmpty() -> cleanMessage
+            cleanMessage.isEmpty() || cleanMessage.equals(cleanTitle, ignoreCase = true) -> cleanTitle
+            else -> "$cleanTitle. $cleanMessage"
+        }
+    }
+
+    private fun startSpeechLoop(phrase: String) {
+        stopSpeech()
+        if (phrase.isBlank()) return
+        currentSpeechText = phrase
+        speechHelper = SpeechHelper(
+            context = this,
+            forAlarm = true,
+            onStart = { setAlarmDucking(true) },
+            onDone = {
+                setAlarmDucking(false)
+                if (isAlarmActive) {
+                    speechHandler.removeCallbacks(repeatSpeechRunnable)
+                    speechHandler.postDelayed(repeatSpeechRunnable, SPEECH_REPEAT_DELAY_MS)
+                }
+            },
+            onError = { setAlarmDucking(false) }
+        )
+        speechHandler.postDelayed({
+            if (isAlarmActive) {
+                speechHelper?.speak(phrase)
+            }
+        }, 600L)
+    }
+
+    private fun startCustomAudioLoop(path: String) {
+        stopSpeech()
+        currentCustomAudioPath = path
+        speechHandler.postDelayed({
+            if (isAlarmActive) {
+                val file = CustomAudioManager.getValidAudioFile(path)
+                if (file != null) {
+                    playCustomAudioOnce(file)
+                }
+            }
+        }, 500L)
+    }
+
+    private fun playCustomAudioOnce(file: java.io.File) {
+        stopCustomAudioPlayer()
+        try {
+            val player = MediaPlayer()
+            customAudioPlayer = player
+            player.apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(file.absolutePath)
+                setOnPreparedListener { mp ->
+                    if (customAudioPlayer === mp && isAlarmActive) {
+                        setAlarmDucking(true)
+                        mp.start()
+                    }
+                }
+                setOnCompletionListener { mp ->
+                    if (customAudioPlayer === mp) {
+                        stopCustomAudioPlayer()
+                        setAlarmDucking(false)
+                        if (isAlarmActive) {
+                            speechHandler.removeCallbacks(repeatSpeechRunnable)
+                            speechHandler.postDelayed(repeatSpeechRunnable, CUSTOM_AUDIO_REPEAT_DELAY_MS)
+                        }
+                    }
+                }
+                setOnErrorListener { mp, _, _ ->
+                    if (customAudioPlayer === mp) {
+                        stopCustomAudioPlayer()
+                        setAlarmDucking(false)
+                    }
+                    true
+                }
+                prepareAsync()
+            }
+        } catch (_: Exception) {
+            stopCustomAudioPlayer()
+            setAlarmDucking(false)
+        }
+    }
+
+    private fun stopCustomAudioPlayer() {
+        val player = customAudioPlayer
+        customAudioPlayer = null
+        try {
+            player?.let {
+                if (it.isPlaying) {
+                    it.stop()
+                }
+                it.reset()
+                it.release()
+            }
+        } catch (_: Exception) {
+            try {
+                player?.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun setAlarmDucking(duck: Boolean) {
+        isDucking = duck
+        val vol = if (duck) DUCKED_VOLUME else FULL_VOLUME
+        try {
+            mediaPlayer?.setVolume(vol, vol)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopSpeech() {
+        speechHandler.removeCallbacksAndMessages(null)
+        currentSpeechText = null
+        currentCustomAudioPath = null
+        stopCustomAudioPlayer()
+        setAlarmDucking(false)
+        speechHelper?.shutdown()
+        speechHelper = null
+    }
+
     private fun stopAlarmAndFinish() {
+        isAlarmActive = false
+        stopSpeech()
         stopAlarmSound()
         stopVibration()
         sendBroadcast(Intent(ACTION_ALARM_STOPPED).setPackage(packageName))
@@ -226,6 +427,8 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
+        isAlarmActive = false
+        stopSpeech()
         stopAlarmSound()
         stopVibration()
         super.onDestroy()
@@ -240,5 +443,9 @@ class AlarmService : Service() {
         const val EXTRA_MESSAGE = "EXTRA_MESSAGE"
         private const val CHANNEL_ID = "wake_alarm_channel_v1"
         private const val NOTIFICATION_ID = 7001
+        private const val DUCKED_VOLUME = 0.22f
+        private const val FULL_VOLUME = 1.0f
+        private const val SPEECH_REPEAT_DELAY_MS = 4500L
+        private const val CUSTOM_AUDIO_REPEAT_DELAY_MS = 3500L
     }
 }

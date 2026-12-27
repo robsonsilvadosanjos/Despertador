@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AlarmOff
 import androidx.compose.material.icons.rounded.Snooze
@@ -59,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.ui.theme.GlassCardShape
-import com.example.ui.theme.GlassNestedShape
 import com.example.ui.theme.GlassPillShape
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LiquidGlassCard
@@ -70,6 +68,9 @@ import java.util.Calendar
 import java.util.Locale
 
 class AlarmActivity : ComponentActivity() {
+
+    private var alarmTitleState = mutableStateOf("")
+    private var alarmMessageState = mutableStateOf("")
 
     private val stopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -90,10 +91,12 @@ class AlarmActivity : ComponentActivity() {
         )
 
         val config = ReminderPreferences.getConfig(this)
-        val title = intent.getStringExtra(AlarmService.EXTRA_TITLE) ?: config.title
-        val message = intent.getStringExtra(AlarmService.EXTRA_MESSAGE) ?: config.message
+        alarmTitleState.value = intent.getStringExtra(AlarmService.EXTRA_TITLE) ?: config.title
+        alarmMessageState.value = intent.getStringExtra(AlarmService.EXTRA_MESSAGE) ?: config.message
 
         setContent {
+            val title by alarmTitleState
+            val message by alarmMessageState
             MyApplicationTheme(themeStyle = config.themeStyle) {
                 WakeUpRingScreen(
                     title = title,
@@ -116,6 +119,14 @@ class AlarmActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val config = ReminderPreferences.getConfig(this)
+        alarmTitleState.value = intent.getStringExtra(AlarmService.EXTRA_TITLE) ?: config.title
+        alarmMessageState.value = intent.getStringExtra(AlarmService.EXTRA_MESSAGE) ?: config.message
     }
 
     override fun onDestroy() {

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,12 +53,15 @@ import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsPaused
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
@@ -117,6 +119,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -126,17 +129,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.AppThemeStyle
 import com.example.AppUpdater
+import com.example.AudioPreviewPlayer
 import com.example.BuildConfig
+import com.example.CustomAudioManager
 import com.example.NextAlarmSummary
 import com.example.R
 import com.example.ReminderPreferences
 import com.example.ReminderReceiver
 import com.example.ReminderScheduler
+import com.example.SpeechHelper
 import com.example.UpdateCheckResult
 import com.example.WakeAlarmConfig
 import com.example.ui.theme.DuskSecondary
@@ -231,10 +238,72 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
         ReminderScheduler.getNextAlarmSummary(context, nowMillis)
     }
 
+    val previewSpeech = remember(context) {
+        SpeechHelper(context = context, forAlarm = false)
+    }
+    val audioPreviewPlayer = remember { AudioPreviewPlayer() }
+    DisposableEffect(previewSpeech, audioPreviewPlayer) {
+        onDispose {
+            previewSpeech.shutdown()
+            audioPreviewPlayer.stop()
+        }
+    }
+
     fun showMessage(msg: String) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    val audioPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = CustomAudioManager.importAudioFromUri(context, uri)
+                result.fold(
+                    onSuccess = { imported ->
+                        ReminderPreferences.setCustomAudio(
+                            context = context,
+                            path = imported.filePath,
+                            displayName = imported.displayName
+                        )
+                        ReminderPreferences.setSpeakPhrase(context, true)
+                        config = ReminderPreferences.getConfig(context)
+                        showMessage("Áudio \"${imported.displayName}\" salvo no despertador!")
+                    },
+                    onFailure = { error ->
+                        showMessage(error.message ?: "Não foi possível carregar o áudio.")
+                    }
+                )
+            }
+        }
+    }
+
+    fun speakPreview(title: String, message: String, useCustomIfSet: Boolean = true) {
+        val customFile = if (useCustomIfSet) {
+            CustomAudioManager.getValidAudioFile(config.customAudioPath)
+        } else {
+            null
+        }
+        if (customFile != null) {
+            previewSpeech.stop()
+            audioPreviewPlayer.play(
+                audioFile = customFile,
+                onError = {
+                    showMessage("Erro ao reproduzir o arquivo de áudio.")
+                }
+            )
+            return
+        }
+        audioPreviewPlayer.stop()
+        val phrase = listOf(title.trim(), message.trim())
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+            .joinToString(". ")
+        if (phrase.isNotEmpty()) {
+            previewSpeech.speak(phrase)
         }
     }
 
@@ -310,7 +379,10 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                             config = config,
                             onToggle = ::toggleAlarm,
                             onEdit = { showEditDialog = true },
-                            onTest = ::triggerTestAlarm
+                            onTest = ::triggerTestAlarm,
+                            onPreviewSpeech = {
+                                speakPreview(config.title, config.message)
+                            }
                         )
                     }
 
@@ -348,6 +420,9 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
             config = config,
             formattedTime = formattedTime,
             onDismiss = { showEditDialog = false },
+            onPreviewSpeech = { newTitle, newMessage ->
+                speakPreview(newTitle, newMessage, useCustomIfSet = false)
+            },
             onSave = { newTitle, newMessage ->
                 ReminderPreferences.saveContent(context, newTitle, newMessage)
                 if (config.enabled) {
@@ -372,6 +447,23 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
             onVibrateChange = { vibrate ->
                 ReminderPreferences.setVibrate(context, vibrate)
                 config = ReminderPreferences.getConfig(context)
+            },
+            onSpeakPhraseChange = { speak ->
+                ReminderPreferences.setSpeakPhrase(context, speak)
+                config = ReminderPreferences.getConfig(context)
+            },
+            onPreviewSpeech = {
+                speakPreview(config.title, config.message)
+            },
+            onPickCustomAudio = {
+                audioPickerLauncher.launch(arrayOf("audio/mpeg", "audio/mp3", "audio/*"))
+            },
+            onRemoveCustomAudio = {
+                audioPreviewPlayer.stop()
+                CustomAudioManager.deleteCustomAudio(context)
+                ReminderPreferences.clearCustomAudio(context)
+                config = ReminderPreferences.getConfig(context)
+                showMessage("Áudio personalizado removido.")
             },
             onSnoozeChange = { minutes ->
                 ReminderPreferences.setSnoozeMinutes(context, minutes)
@@ -440,17 +532,18 @@ private fun AndaraiClockCard() {
         }
     }
 
+    val locale = LocalLocale.current.platformLocale
     val calendar = remember { Calendar.getInstance(bahiaTimeZone) }
     calendar.timeInMillis = currentMillis
 
     val hourMin = String.format(
-        Locale.getDefault(),
+        locale,
         "%02d:%02d",
         calendar.get(Calendar.HOUR_OF_DAY),
         calendar.get(Calendar.MINUTE)
     )
     val seconds = String.format(
-        Locale.getDefault(),
+        locale,
         ":%02d",
         calendar.get(Calendar.SECOND)
     )
@@ -807,6 +900,7 @@ private fun WakeAlarmControlCard(
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onTest: () -> Unit,
+    onPreviewSpeech: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LiquidGlassCard(
@@ -896,7 +990,8 @@ private fun WakeAlarmControlCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
                     onClick = onEdit,
@@ -943,6 +1038,24 @@ private fun WakeAlarmControlCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+
+                Surface(
+                    onClick = onPreviewSpeech,
+                    shape = GlassNestedShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("preview_voice_button_7h")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.RecordVoiceOver,
+                            contentDescription = stringResource(R.string.listen_preview_label),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -953,6 +1066,10 @@ private fun AlarmPreferencesCard(
     config: WakeAlarmConfig,
     ringtoneTitle: String,
     onVibrateChange: (Boolean) -> Unit,
+    onSpeakPhraseChange: (Boolean) -> Unit,
+    onPreviewSpeech: () -> Unit,
+    onPickCustomAudio: () -> Unit,
+    onRemoveCustomAudio: () -> Unit,
     onSnoozeChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1001,6 +1118,133 @@ private fun AlarmPreferencesCard(
                     onCheckedChange = onVibrateChange,
                     modifier = Modifier.testTag("vibrate_switch")
                 )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RecordVoiceOver,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.speak_phrase_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Switch(
+                        checked = config.speakPhrase,
+                        onCheckedChange = onSpeakPhraseChange,
+                        modifier = Modifier.testTag("speak_phrase_switch")
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.custom_audio_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (config.customAudioPath.isNotBlank() && config.customAudioName.isNotBlank()) {
+                                config.customAudioName
+                            } else {
+                                stringResource(R.string.custom_audio_none)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = onPickCustomAudio,
+                        shape = GlassPillShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("pick_custom_audio_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.choose_audio_label),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = onPreviewSpeech,
+                        shape = GlassPillShape,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("settings_preview_voice_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RecordVoiceOver,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = stringResource(R.string.listen_preview_label))
+                    }
+
+                    if (config.customAudioPath.isNotBlank()) {
+                        Surface(
+                            onClick = onRemoveCustomAudio,
+                            shape = GlassPillShape,
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("remove_custom_audio_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.remove_audio_label),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -1367,6 +1611,7 @@ private fun EditWakeAlarmDialog(
     config: WakeAlarmConfig,
     formattedTime: String,
     onDismiss: () -> Unit,
+    onPreviewSpeech: (String, String) -> Unit,
     onSave: (String, String) -> Unit
 ) {
     var title by remember(config) { mutableStateOf(config.title) }
@@ -1412,6 +1657,23 @@ private fun EditWakeAlarmDialog(
                         .fillMaxWidth()
                         .testTag("edit_message_input")
                 )
+
+                FilledTonalButton(
+                    onClick = { onPreviewSpeech(title, message) },
+                    shape = GlassPillShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("dialog_preview_voice_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RecordVoiceOver,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.listen_preview_label))
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1476,18 +1738,38 @@ private fun checkNotificationPermission(context: Context): Boolean {
 }
 
 private fun openAppNotificationSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    try {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = "package:${context.packageName}".toUri()
+            }
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = "package:${context.packageName}".toUri()
+        }
+        runCatching { context.startActivity(fallback) }
     }
-    context.startActivity(intent)
 }
 
 private fun openExactAlarmSettings(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-            data = Uri.parse("package:${context.packageName}")
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = "package:${context.packageName}".toUri()
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = "package:${context.packageName}".toUri()
+            }
+            runCatching { context.startActivity(fallback) }
         }
-        context.startActivity(intent)
     }
 }
 
@@ -1497,9 +1779,9 @@ private fun openBatteryOptimizationSettings(context: Context) {
         context.startActivity(intent)
     } catch (_: Exception) {
         val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.parse("package:${context.packageName}")
+            data = "package:${context.packageName}".toUri()
         }
-        context.startActivity(fallback)
+        runCatching { context.startActivity(fallback) }
     }
 }
 
@@ -1556,6 +1838,10 @@ private fun SettingsBottomSheet(
     hasInstallPermission: Boolean,
     onDismiss: () -> Unit,
     onVibrateChange: (Boolean) -> Unit,
+    onSpeakPhraseChange: (Boolean) -> Unit,
+    onPreviewSpeech: () -> Unit,
+    onPickCustomAudio: () -> Unit,
+    onRemoveCustomAudio: () -> Unit,
     onSnoozeChange: (Int) -> Unit,
     onThemeChange: (AppThemeStyle) -> Unit,
     onGithubRepoChange: (String) -> Unit,
@@ -1617,6 +1903,10 @@ private fun SettingsBottomSheet(
                     config = config,
                     ringtoneTitle = ringtoneTitle,
                     onVibrateChange = onVibrateChange,
+                    onSpeakPhraseChange = onSpeakPhraseChange,
+                    onPreviewSpeech = onPreviewSpeech,
+                    onPickCustomAudio = onPickCustomAudio,
+                    onRemoveCustomAudio = onRemoveCustomAudio,
                     onSnoozeChange = onSnoozeChange
                 )
 
@@ -1680,6 +1970,7 @@ private fun AppUpdaterCard(
     onSaveRepo: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val locale = LocalLocale.current.platformLocale
     val scope = rememberCoroutineScope()
     var checkState by remember { mutableStateOf<UpdateCheckResult>(UpdateCheckResult.Idle) }
     var showRepoDialog by remember { mutableStateOf(false) }
@@ -1692,6 +1983,20 @@ private fun AppUpdaterCard(
     }
 
     fun startDownloadAndInstall(updateInfo: UpdateCheckResult.UpdateAvailable) {
+        val apkUrl = updateInfo.downloadUrl
+        if (apkUrl.isNullOrBlank()) {
+            try {
+                val browserIntent = Intent(Intent.ACTION_VIEW, updateInfo.releaseUrl.toUri()).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(browserIntent)
+            } catch (_: Exception) {
+                checkState = UpdateCheckResult.Error(
+                    "Esta versão não possui arquivo APK anexado na release."
+                )
+            }
+            return
+        }
         scope.launch {
             checkState = UpdateCheckResult.Downloading(
                 latestTag = updateInfo.latestTag,
@@ -1701,7 +2006,7 @@ private fun AppUpdaterCard(
             )
             val downloadResult = AppUpdater.downloadApk(
                 context = context,
-                downloadUrl = updateInfo.downloadUrl,
+                downloadUrl = apkUrl,
                 assetName = updateInfo.assetName,
                 latestTag = updateInfo.latestTag
             ) { progress, downloaded, total ->
@@ -1766,7 +2071,18 @@ private fun AppUpdaterCard(
         }
     }
 
-    val currentVersionText = "Você está na versão mais recente (v${BuildConfig.VERSION_NAME})"
+    val handleUpdateAction = {
+        if (githubRepo.isBlank()) {
+            showRepoDialog = true
+        } else {
+            when (val st = checkState) {
+                is UpdateCheckResult.ReadyToInstall -> launchInstallation(st.apkFile)
+                is UpdateCheckResult.UpdateAvailable -> startDownloadAndInstall(st)
+                is UpdateCheckResult.Downloading, UpdateCheckResult.Checking -> { /* aguardando */ }
+                else -> runUpdateCheck(githubRepo)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1784,27 +2100,14 @@ private fun AppUpdaterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_updater_card"),
-            shape = RoundedCornerShape(28.dp),
+            shape = GlassCardShape,
             elevation = 4.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(
-                            onClick = {
-                                if (githubRepo.isBlank()) {
-                                    showRepoDialog = true
-                                } else {
-                                    when (val st = checkState) {
-                                        is UpdateCheckResult.ReadyToInstall -> launchInstallation(st.apkFile)
-                                        is UpdateCheckResult.UpdateAvailable -> startDownloadAndInstall(st)
-                                        is UpdateCheckResult.Downloading -> { /* aguardando download */ }
-                                        else -> runUpdateCheck(githubRepo)
-                                    }
-                                }
-                            }
-                        )
+                        .clickable(onClick = handleUpdateAction)
                         .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -1841,17 +2144,22 @@ private fun AppUpdaterCard(
                         )
 
                         val subtitleText = when (val st = checkState) {
-                            UpdateCheckResult.Idle, is UpdateCheckResult.UpToDate -> currentVersionText
+                            UpdateCheckResult.Idle -> "Versão atual: v${BuildConfig.VERSION_NAME} • Toque para verificar"
+                            is UpdateCheckResult.UpToDate -> "Você está na versão mais recente (v${BuildConfig.VERSION_NAME})"
                             UpdateCheckResult.Checking -> "Verificando atualizações no GitHub..."
-                            is UpdateCheckResult.UpdateAvailable -> "Nova versão disponível: ${st.latestTag} • Toque para baixar"
+                            is UpdateCheckResult.UpdateAvailable -> if (st.downloadUrl != null) {
+                                "Nova versão disponível: ${st.latestTag} • Toque para baixar"
+                            } else {
+                                "Nova versão disponível: ${st.latestTag} • Toque para abrir"
+                            }
                             is UpdateCheckResult.Downloading -> {
-                                if (st.progress >= 0f) {
+                                if (st.progress >= 0f && st.totalBytes > 0L) {
                                     val pct = (st.progress * 100).toInt()
-                                    val currentMb = String.format(Locale.getDefault(), "%.1f", st.downloadedBytes / (1024f * 1024f))
-                                    val totalMb = String.format(Locale.getDefault(), "%.1f", st.totalBytes / (1024f * 1024f))
+                                    val currentMb = String.format(locale, "%.1f", st.downloadedBytes / (1024f * 1024f))
+                                    val totalMb = String.format(locale, "%.1f", st.totalBytes / (1024f * 1024f))
                                     "Baixando atualização... $pct% ($currentMb / $totalMb MB)"
                                 } else {
-                                    val currentMb = String.format(Locale.getDefault(), "%.1f", st.downloadedBytes / (1024f * 1024f))
+                                    val currentMb = String.format(locale, "%.1f", st.downloadedBytes / (1024f * 1024f))
                                     "Baixando atualização... ($currentMb MB)"
                                 }
                             }
@@ -1875,44 +2183,33 @@ private fun AppUpdaterCard(
                     // Right side action pill button
                     val buttonText = when (val st = checkState) {
                         is UpdateCheckResult.ReadyToInstall -> "Instalar"
-                        is UpdateCheckResult.UpdateAvailable -> "Atualizar"
+                        is UpdateCheckResult.UpdateAvailable -> if (st.downloadUrl != null) "Atualizar" else "Abrir"
                         is UpdateCheckResult.Downloading -> {
                             if (st.progress >= 0f) "${(st.progress * 100).toInt()}%" else "..."
                         }
                         UpdateCheckResult.Checking -> "..."
                         is UpdateCheckResult.Error -> "Tentar"
-                        else -> "Atualizado"
+                        is UpdateCheckResult.UpToDate -> "Atualizado"
+                        UpdateCheckResult.Idle -> "Verificar"
                     }
 
                     val isHighlight = checkState is UpdateCheckResult.UpdateAvailable ||
-                            checkState is UpdateCheckResult.ReadyToInstall
+                        checkState is UpdateCheckResult.ReadyToInstall
 
                     Surface(
-                        shape = RoundedCornerShape(50),
+                        shape = GlassPillShape,
                         color = if (isHighlight) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
                         },
-                        modifier = Modifier.testTag("check_updates_button")
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("check_updates_button")
                     ) {
                         Box(
                             modifier = Modifier
-                                .clickable(
-                                    onClick = {
-                                        if (githubRepo.isBlank()) {
-                                            showRepoDialog = true
-                                        } else {
-                                            when (val st = checkState) {
-                                                is UpdateCheckResult.ReadyToInstall -> launchInstallation(st.apkFile)
-                                                is UpdateCheckResult.UpdateAvailable -> startDownloadAndInstall(st)
-                                                is UpdateCheckResult.Downloading -> { /* aguardando download */ }
-                                                else -> runUpdateCheck(githubRepo)
-                                            }
-                                        }
-                                    }
-                                )
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1974,10 +2271,11 @@ private fun EditGithubRepoDialog(
     onSave: (String) -> Unit
 ) {
     var repoText by remember(initialRepo) { mutableStateOf(initialRepo) }
+    var showError by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         LiquidGlassCard(
-            shape = RoundedCornerShape(28.dp),
+            shape = GlassDialogShape,
             highlighted = true,
             elevation = 10.dp
         ) {
@@ -2000,8 +2298,17 @@ private fun EditGithubRepoDialog(
 
                 OutlinedTextField(
                     value = repoText,
-                    onValueChange = { repoText = it },
+                    onValueChange = {
+                        repoText = it
+                        showError = false
+                    },
                     label = { Text("usuario/repositorio") },
+                    isError = showError,
+                    supportingText = if (showError) {
+                        { Text("Use o formato usuario/repositorio") }
+                    } else {
+                        null
+                    },
                     singleLine = true,
                     shape = GlassNestedShape,
                     modifier = Modifier
@@ -2022,7 +2329,15 @@ private fun EditGithubRepoDialog(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
-                        onClick = { onSave(repoText) },
+                        onClick = {
+                            val normalized = ReminderPreferences.normalizeGithubRepo(repoText)
+                            val segments = normalized.split("/")
+                            if (repoText.isBlank() || (segments.size == 2 && segments.all { it.isNotBlank() && !it.contains("..") })) {
+                                onSave(repoText)
+                            } else {
+                                showError = true
+                            }
+                        },
                         shape = GlassNestedShape,
                         modifier = Modifier
                             .height(48.dp)
@@ -2248,12 +2563,12 @@ private fun openInstallPackagesSettings(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         try {
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                data = Uri.parse("package:${context.packageName}")
+                data = "package:${context.packageName}".toUri()
             }
             context.startActivity(intent)
         } catch (_: Exception) {
             val intent = Intent(Settings.ACTION_SETTINGS)
-            context.startActivity(intent)
+            runCatching { context.startActivity(intent) }
         }
     }
 }

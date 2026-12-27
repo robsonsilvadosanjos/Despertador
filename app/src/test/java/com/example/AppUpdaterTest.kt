@@ -12,6 +12,7 @@ class AppUpdaterTest {
         assertEquals(0, AppUpdater.compareVersionStrings("v1.0", "1.0"))
         assertEquals(0, AppUpdater.compareVersionStrings("1.0.0", "1.0.0"))
         assertEquals(0, AppUpdater.compareVersionStrings("v2.1.3", "2.1.3"))
+        assertEquals(0, AppUpdater.compareVersionStrings("Despertador 7h v1.0", "1.0"))
 
         // Remote newer
         assertTrue(AppUpdater.compareVersionStrings("v1.1", "1.0") > 0)
@@ -22,6 +23,7 @@ class AppUpdaterTest {
         // Local newer or up to date
         assertTrue(AppUpdater.compareVersionStrings("v1.0", "1.1") < 0)
         assertTrue(AppUpdater.compareVersionStrings("1.0.0", "1.0.1") < 0)
+        assertEquals(0, AppUpdater.compareVersionStrings("release-v1.0", "1.0"))
     }
 
     @Test
@@ -30,6 +32,7 @@ class AppUpdaterTest {
         assertEquals("usuario/repo", ReminderPreferences.normalizeGithubRepo("  usuario/repo  "))
         assertEquals("usuario/repo", ReminderPreferences.normalizeGithubRepo("https://github.com/usuario/repo"))
         assertEquals("usuario/repo", ReminderPreferences.normalizeGithubRepo("https://github.com/usuario/repo/"))
+        assertEquals("usuario/repo", ReminderPreferences.normalizeGithubRepo("https://github.com/usuario/repo.git"))
         assertEquals("usuario/repo", ReminderPreferences.normalizeGithubRepo("http://github.com/usuario/repo"))
         assertEquals("usuario/repo", ReminderPreferences.normalizeGithubRepo("github.com/usuario/repo"))
         assertEquals("usuario/repo", ReminderPreferences.normalizeGithubRepo("https://github.com/usuario/repo/releases"))

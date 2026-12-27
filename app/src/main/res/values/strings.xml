@@ -11,6 +11,12 @@
     <string name="reschedule_alarm">Reprogramar Alarme 07:00</string>
     <string name="alarm_settings_title">Preferências do Despertador</string>
     <string name="vibration_label">Vibrar ao despertar</string>
+    <string name="speak_phrase_label">Falar a frase ao despertar</string>
+    <string name="listen_preview_label">Ouvir voz</string>
+    <string name="custom_audio_label">Áudio personalizado (.mp3)</string>
+    <string name="choose_audio_label">Escolher .mp3</string>
+    <string name="remove_audio_label">Remover</string>
+    <string name="custom_audio_none">Nenhum MP3 selecionado (usando voz do aparelho)</string>
     <string name="snooze_duration_label">Tempo da soneca</string>
     <string name="ringtone_label">Toque padrão do alarme</string>
     <string name="system_status_title">Confiabilidade para Acordar</string>

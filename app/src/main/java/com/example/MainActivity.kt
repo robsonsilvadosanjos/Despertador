@@ -18,10 +18,8 @@ class MainActivity : ComponentActivity() {
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            ReminderScheduler.scheduleAlarms(this)
-        }
+    ) { _ ->
+        ReminderScheduler.scheduleAlarms(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

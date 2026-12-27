@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,9 +26,12 @@ data class WakeAlarmConfig(
     val title: String,
     val message: String,
     val vibrate: Boolean,
+    val speakPhrase: Boolean = true,
     val snoozeMinutes: Int,
     val themeStyle: AppThemeStyle = AppThemeStyle.POR_DO_SOL,
-    val githubRepo: String = ""
+    val githubRepo: String = "",
+    val customAudioPath: String = "",
+    val customAudioName: String = ""
 )
 
 object ReminderPreferences {
@@ -38,9 +42,12 @@ object ReminderPreferences {
     private const val KEY_TITLE = "alarm_title"
     private const val KEY_MESSAGE = "alarm_message"
     private const val KEY_VIBRATE = "alarm_vibrate"
+    private const val KEY_SPEAK_PHRASE = "alarm_speak_phrase"
     private const val KEY_SNOOZE_MINUTES = "alarm_snooze_minutes"
     private const val KEY_THEME_STYLE = "app_theme_style"
     private const val KEY_GITHUB_REPO = "updater_github_repo"
+    private const val KEY_CUSTOM_AUDIO_PATH = "alarm_custom_audio_path"
+    private const val KEY_CUSTOM_AUDIO_NAME = "alarm_custom_audio_name"
 
     const val DEFAULT_WAKE_HOUR = 7
     const val DEFAULT_WAKE_MINUTE = 0
@@ -48,12 +55,17 @@ object ReminderPreferences {
     const val DEFAULT_MESSAGE = "Hora de despertar! Um ótimo dia começa agora!"
 
     private val _themeFlow = MutableStateFlow(AppThemeStyle.POR_DO_SOL)
+    @Volatile
     private var themeInitialized = false
 
     fun themeFlow(context: Context): StateFlow<AppThemeStyle> {
         if (!themeInitialized) {
-            _themeFlow.value = getThemeStyle(context)
-            themeInitialized = true
+            synchronized(this) {
+                if (!themeInitialized) {
+                    _themeFlow.value = getThemeStyle(context)
+                    themeInitialized = true
+                }
+            }
         }
         return _themeFlow.asStateFlow()
     }
@@ -64,10 +76,9 @@ object ReminderPreferences {
     }
 
     fun setThemeStyle(context: Context, style: AppThemeStyle) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_THEME_STYLE, style.key)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_THEME_STYLE, style.key)
+        }
         themeInitialized = true
         _themeFlow.value = style
     }
@@ -83,18 +94,20 @@ object ReminderPreferences {
             title = prefs.getString(KEY_TITLE, DEFAULT_TITLE) ?: DEFAULT_TITLE,
             message = prefs.getString(KEY_MESSAGE, DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE,
             vibrate = prefs.getBoolean(KEY_VIBRATE, true),
+            speakPhrase = prefs.getBoolean(KEY_SPEAK_PHRASE, true),
             snoozeMinutes = prefs.getInt(KEY_SNOOZE_MINUTES, 5),
             themeStyle = AppThemeStyle.fromKey(prefs.getString(KEY_THEME_STYLE, AppThemeStyle.POR_DO_SOL.key)),
-            githubRepo = prefs.getString(KEY_GITHUB_REPO, "")?.trim().orEmpty()
+            githubRepo = prefs.getString(KEY_GITHUB_REPO, "")?.trim().orEmpty(),
+            customAudioPath = prefs.getString(KEY_CUSTOM_AUDIO_PATH, "")?.trim().orEmpty(),
+            customAudioName = prefs.getString(KEY_CUSTOM_AUDIO_NAME, "")?.trim().orEmpty()
         )
     }
 
     fun setGithubRepo(context: Context, repo: String) {
         val normalized = normalizeGithubRepo(repo)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_GITHUB_REPO, normalized)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_GITHUB_REPO, normalized)
+        }
     }
 
     fun normalizeGithubRepo(input: String): String {
@@ -104,45 +117,65 @@ object ReminderPreferences {
             .removePrefix("github.com/")
             .trim('/')
         val parts = trimmed.split('/').filter { it.isNotBlank() }
-        return if (parts.size >= 2) "${parts[0]}/${parts[1]}" else trimmed
+        return if (parts.size >= 2) {
+            val repoName = parts[1].removeSuffix(".git")
+            "${parts[0]}/$repoName"
+        } else {
+            trimmed
+        }
     }
 
     fun setWakeTime(context: Context, hour: Int, minute: Int) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_WAKE_HOUR, hour.coerceIn(0, 23))
-            .putInt(KEY_WAKE_MINUTE, minute.coerceIn(0, 59))
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putInt(KEY_WAKE_HOUR, hour.coerceIn(0, 23))
+            putInt(KEY_WAKE_MINUTE, minute.coerceIn(0, 59))
+        }
     }
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ENABLED, enabled)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putBoolean(KEY_ENABLED, enabled)
+        }
     }
 
     fun setVibrate(context: Context, vibrate: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_VIBRATE, vibrate)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putBoolean(KEY_VIBRATE, vibrate)
+        }
+    }
+
+    fun setSpeakPhrase(context: Context, speakPhrase: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putBoolean(KEY_SPEAK_PHRASE, speakPhrase)
+        }
     }
 
     fun setSnoozeMinutes(context: Context, minutes: Int) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_SNOOZE_MINUTES, minutes)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putInt(KEY_SNOOZE_MINUTES, minutes)
+        }
     }
 
     fun saveContent(context: Context, title: String, message: String) {
         val cleanTitle = title.trim().ifEmpty { DEFAULT_TITLE }
         val cleanMessage = message.trim().ifEmpty { DEFAULT_MESSAGE }
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_TITLE, cleanTitle)
-            .putString(KEY_MESSAGE, cleanMessage)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_TITLE, cleanTitle)
+            putString(KEY_MESSAGE, cleanMessage)
+        }
+    }
+
+    fun setCustomAudio(context: Context, path: String, displayName: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_CUSTOM_AUDIO_PATH, path.trim())
+            putString(KEY_CUSTOM_AUDIO_NAME, displayName.trim())
+        }
+    }
+
+    fun clearCustomAudio(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            remove(KEY_CUSTOM_AUDIO_PATH)
+            remove(KEY_CUSTOM_AUDIO_NAME)
+        }
     }
 }

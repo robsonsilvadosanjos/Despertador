@@ -19,9 +19,13 @@ class ReminderReceiver : BroadcastReceiver() {
             putExtra(AlarmService.EXTRA_TITLE, title)
             putExtra(AlarmService.EXTRA_MESSAGE, message)
         }
-        ContextCompat.startForegroundService(context, serviceIntent)
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } catch (_: Exception) {
+            // Even if foreground service start fails on restricted devices, still reschedule next alarm
+        }
 
-        // Reagenda automaticamente para as 07:00 do dia seguinte
+        // Reagenda automaticamente para o horário configurado do dia seguinte
         if (!isTest && !isSnooze && config.enabled) {
             ReminderScheduler.scheduleDailyWakeAlarm(context)
         }
