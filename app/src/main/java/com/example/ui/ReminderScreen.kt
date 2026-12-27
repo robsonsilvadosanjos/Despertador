@@ -50,8 +50,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -63,12 +65,14 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Snooze
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Water
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -87,7 +91,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -121,11 +128,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.AppThemeStyle
+import com.example.AppUpdater
+import com.example.BuildConfig
 import com.example.NextAlarmSummary
 import com.example.R
 import com.example.ReminderPreferences
 import com.example.ReminderReceiver
 import com.example.ReminderScheduler
+import com.example.UpdateCheckResult
 import com.example.WakeAlarmConfig
 import com.example.ui.theme.DuskSecondary
 import com.example.ui.theme.ForestDarkPrimary
@@ -142,6 +152,8 @@ import com.example.ui.theme.SolarCrimsonDusk
 import com.example.ui.theme.SolarGold
 import com.example.ui.theme.SolarWarmBloom
 import com.example.ui.theme.SunrisePrimary
+import com.example.ui.theme.WinterDarkPrimary
+import com.example.ui.theme.WinterLightPrimary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -163,9 +175,13 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
     var hasExactAlarmPermission by remember { mutableStateOf(ReminderScheduler.canScheduleExact(context)) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showEditDialog by remember { mutableStateOf(false) }
+    var showTimePickerDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
+    val formattedTime = remember(config.wakeHour, config.wakeMinute) {
+        formatAlarmTime(config.wakeHour, config.wakeMinute)
+    }
     val ringtoneTitle = remember(context) { resolveAlarmRingtoneTitle(context) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -222,7 +238,7 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
         config = ReminderPreferences.getConfig(context)
         nowMillis = System.currentTimeMillis()
         showMessage(
-            if (enabled) "Despertador diário das 07:00 ativado!" else "Despertador das 07:00 desativado."
+            if (enabled) "Despertador diário das $formattedTime ativado!" else "Despertador das $formattedTime desativado."
         )
     }
 
@@ -264,7 +280,7 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
-                        HeaderSection()
+                        HeaderSection(formattedTime = formattedTime)
                     }
 
                     item {
@@ -272,7 +288,10 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                             visible = isVisible,
                             enter = fadeIn(spring()) + slideInVertically(spring()) { it / 6 }
                         ) {
-                            NextWakeHeroCard(nextAlarm = nextAlarm)
+                            NextWakeHeroCard(
+                                nextAlarm = nextAlarm,
+                                formattedTime = formattedTime
+                            )
                         }
                     }
 
@@ -287,14 +306,8 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
 
                     item {
                         QuickActionsCard(
-                            enabled = config.enabled,
-                            onRescheduleAll = {
-                                ReminderPreferences.setEnabled(context, true)
-                                ReminderScheduler.scheduleDailyWakeAlarm(context)
-                                config = ReminderPreferences.getConfig(context)
-                                nowMillis = System.currentTimeMillis()
-                                showMessage("Despertador das 07:00 programado com sucesso!")
-                            }
+                            formattedTime = formattedTime,
+                            onPickTime = { showTimePickerDialog = true }
                         )
                     }
                 }
@@ -302,9 +315,28 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    if (showTimePickerDialog) {
+        WakeTimePickerDialog(
+            initialHour = config.wakeHour,
+            initialMinute = config.wakeMinute,
+            onDismiss = { showTimePickerDialog = false },
+            onConfirm = { newHour, newMinute ->
+                ReminderPreferences.setWakeTime(context, newHour, newMinute)
+                ReminderPreferences.setEnabled(context, true)
+                ReminderScheduler.scheduleDailyWakeAlarm(context)
+                config = ReminderPreferences.getConfig(context)
+                showTimePickerDialog = false
+                nowMillis = System.currentTimeMillis()
+                val newTimeText = formatAlarmTime(newHour, newMinute)
+                showMessage("Horário alterado e programado para $newTimeText!")
+            }
+        )
+    }
+
     if (showEditDialog) {
         EditWakeAlarmDialog(
             config = config,
+            formattedTime = formattedTime,
             onDismiss = { showEditDialog = false },
             onSave = { newTitle, newMessage ->
                 ReminderPreferences.saveContent(context, newTitle, newMessage)
@@ -338,6 +370,10 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                 ReminderPreferences.setThemeStyle(context, style)
                 config = ReminderPreferences.getConfig(context)
             },
+            onGithubRepoChange = { repo ->
+                ReminderPreferences.setGithubRepo(context, repo)
+                config = ReminderPreferences.getConfig(context)
+            },
             onRequestNotifications = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -356,7 +392,7 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HeaderSection() {
+private fun HeaderSection(formattedTime: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -370,7 +406,7 @@ private fun HeaderSection() {
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = stringResource(R.string.subtitle_daily_wake),
+                text = "Despertador diário às $formattedTime",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -473,7 +509,10 @@ private fun AndaraiClockCard() {
 }
 
 @Composable
-private fun NextWakeHeroCard(nextAlarm: NextAlarmSummary?) {
+private fun NextWakeHeroCard(
+    nextAlarm: NextAlarmSummary?,
+    formattedTime: String
+) {
     val skyTopColor = if (nextAlarm != null) {
         MaterialTheme.colorScheme.secondaryContainer
     } else {
@@ -686,7 +725,7 @@ private fun NextWakeHeroCard(nextAlarm: NextAlarmSummary?) {
                     val countdownText = buildCountdownText(nextAlarm.remainingHours, nextAlarm.remainingMinutes)
 
                     Text(
-                        text = "07:00",
+                        text = formatAlarmTime(nextAlarm.hour, nextAlarm.minute),
                         style = MaterialTheme.typography.displayMedium,
                         color = contentColor
                     )
@@ -728,7 +767,7 @@ private fun NextWakeHeroCard(nextAlarm: NextAlarmSummary?) {
                         color = contentColor
                     )
                     Text(
-                        text = "Ative o cartão das 07:00 abaixo para acordar todos os dias no horário programado.",
+                        text = "Ative o cartão abaixo para acordar todos os dias às $formattedTime.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = contentColor.copy(alpha = 0.85f)
                     )
@@ -763,48 +802,41 @@ private fun WakeAlarmControlCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "07:00",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (config.enabled) {
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (config.enabled) {
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                        }
+                    ) {
+                        Text(
+                            text = if (config.enabled) {
+                                stringResource(R.string.status_active)
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                            }
-                        ) {
-                            Text(
-                                text = if (config.enabled) {
-                                    stringResource(R.string.status_active)
-                                } else {
-                                    stringResource(R.string.status_paused)
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (config.enabled) {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
-                        }
+                                stringResource(R.string.status_paused)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (config.enabled) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
 
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                        ) {
-                            Text(
-                                text = "Todos os dias",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
-                        }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    ) {
+                        Text(
+                            text = "Todos os dias",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
                     }
                 }
 
@@ -1139,44 +1171,155 @@ private fun StatusRow(
 
 @Composable
 private fun QuickActionsCard(
-    enabled: Boolean,
-    onRescheduleAll: () -> Unit
+    formattedTime: String,
+    onPickTime: () -> Unit
 ) {
     LiquidGlassCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("quick_actions_card"),
         shape = RoundedCornerShape(24.dp),
         elevation = 4.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(
-                onClick = onRescheduleAll,
+            LiquidGlassPill(
+                shape = RoundedCornerShape(18.dp),
+                tintColor = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("reschedule_all_button"),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                    .defaultMinSize(minHeight = 56.dp)
+                    .testTag("choose_time_button")
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onPickTime)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column {
+                            Text(
+                                text = "Escolher horário",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Toque para definir qualquer hora e minuto",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                    ) {
+                        Text(
+                            text = formattedTime,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WakeTimePickerDialog(
+    initialHour: Int,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int) -> Unit
+) {
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = true
+    )
+
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidGlassCard(
+            shape = RoundedCornerShape(28.dp),
+            highlighted = true,
+            elevation = 10.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Text(
-                    text = if (enabled) {
-                        stringResource(R.string.reschedule_alarm)
-                    } else {
-                        "Ativar e Programar 07:00"
-                    },
-                    style = MaterialTheme.typography.labelLarge
+                    text = "Escolher horário do alarme",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
                 )
+
+                TimePicker(
+                    state = timePickerState,
+                    colors = TimePickerDefaults.colors(
+                        clockDialColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        selectorColor = MaterialTheme.colorScheme.primary,
+                        containerColor = Color.Transparent,
+                        clockDialSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
+                        clockDialUnselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        timeSelectorSelectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        timeSelectorSelectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        timeSelectorUnselectedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        timeSelectorUnselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text(stringResource(R.string.cancel_label))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onConfirm(timePickerState.hour, timePickerState.minute) },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("confirm_time_button")
+                    ) {
+                        Text("Confirmar")
+                    }
+                }
             }
         }
     }
@@ -1185,6 +1328,7 @@ private fun QuickActionsCard(
 @Composable
 private fun EditWakeAlarmDialog(
     config: WakeAlarmConfig,
+    formattedTime: String,
     onDismiss: () -> Unit,
     onSave: (String, String) -> Unit
 ) {
@@ -1204,7 +1348,7 @@ private fun EditWakeAlarmDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Personalizar Despertador 07:00",
+                    text = "Personalizar Despertador $formattedTime",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1257,6 +1401,10 @@ private fun EditWakeAlarmDialog(
             }
         }
     }
+}
+
+private fun formatAlarmTime(hour: Int, minute: Int): String {
+    return String.format(Locale.getDefault(), "%02d:%02d", hour, minute)
 }
 
 private fun buildCountdownText(hours: Long, minutes: Long): String {
@@ -1372,6 +1520,7 @@ private fun SettingsBottomSheet(
     onVibrateChange: (Boolean) -> Unit,
     onSnoozeChange: (Int) -> Unit,
     onThemeChange: (AppThemeStyle) -> Unit,
+    onGithubRepoChange: (String) -> Unit,
     onRequestNotifications: () -> Unit,
     onConfigureExactAlarm: () -> Unit,
     onEditMessage: () -> Unit,
@@ -1413,18 +1562,11 @@ private fun SettingsBottomSheet(
                             )
                         }
                     }
-                    Column {
-                        Text(
-                            text = "Configurações",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Ajustes do despertador das 07:00",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = "Configurações",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
 
                 ThemeSelectionCard(
@@ -1481,6 +1623,341 @@ private fun SettingsBottomSheet(
                         )
                     }
                 }
+
+                AppUpdaterCard(
+                    githubRepo = config.githubRepo,
+                    onSaveRepo = onGithubRepoChange
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppUpdaterCard(
+    githubRepo: String,
+    onSaveRepo: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checkState by remember { mutableStateOf<UpdateCheckResult>(UpdateCheckResult.Idle) }
+    var showRepoDialog by remember { mutableStateOf(false) }
+
+    fun runUpdateCheck(repoToUse: String) {
+        scope.launch {
+            checkState = UpdateCheckResult.Checking
+            checkState = AppUpdater.checkLatestRelease(repoToUse)
+        }
+    }
+
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_updater_card"),
+        shape = RoundedCornerShape(24.dp),
+        elevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Atualizador",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                ) {
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            SettingsActionRow(
+                icon = Icons.Outlined.Edit,
+                title = "Repositório no GitHub",
+                subtitle = githubRepo.ifBlank { "Toque para definir usuario/repositorio" },
+                onClick = { showRepoDialog = true }
+            )
+
+            when (val result = checkState) {
+                UpdateCheckResult.Idle -> {
+                    Text(
+                        text = if (githubRepo.isBlank()) {
+                            "Informe seu repositório do GitHub para buscar novas versões em Releases."
+                        } else {
+                            "Verifique se há uma nova versão do APK em GitHub Releases."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                UpdateCheckResult.Checking -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            text = "Verificando atualizações no GitHub...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Aplicativo atualizado (${result.latestTag}).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                }
+                is UpdateCheckResult.UpdateAvailable -> {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Nova versão disponível: ${result.latestTag}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            if (result.assetName != null) {
+                                val sizeMb = if (result.assetSizeBytes > 0L) {
+                                    String.format(
+                                        Locale.getDefault(),
+                                        " • %.1f MB",
+                                        result.assetSizeBytes / (1024f * 1024f)
+                                    )
+                                } else {
+                                    ""
+                                }
+                                Text(
+                                    text = "${result.assetName}$sizeMb",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                )
+                            }
+                            if (result.releaseNotes.isNotBlank()) {
+                                Text(
+                                    text = result.releaseNotes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                    maxLines = 4,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    try {
+                                        val request = android.app.DownloadManager.Request(Uri.parse(result.downloadUrl)).apply {
+                                            setTitle("Despertador 7h (${result.latestTag})")
+                                            setDescription("Baixando atualização...")
+                                            setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                            setDestinationInExternalPublicDir(
+                                                android.os.Environment.DIRECTORY_DOWNLOADS,
+                                                result.assetName ?: "despertador-7h-${result.latestTag}.apk"
+                                            )
+                                            allowScanningByMediaScanner()
+                                        }
+                                        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                                        dm.enqueue(request)
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Download iniciado! Acompanhe na barra de notificações.",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    } catch (e: Exception) {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(result.downloadUrl))
+                                        context.startActivity(intent)
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("download_update_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Baixar e Atualizar (${result.latestTag})")
+                            }
+                            Text(
+                                text = "O APK será baixado na pasta Downloads. Toque na notificação ao concluir para instalar.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                            )
+                        }
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    Text(
+                        text = result.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            FilledTonalButton(
+                onClick = {
+                    if (githubRepo.isBlank()) {
+                        showRepoDialog = true
+                    } else {
+                        runUpdateCheck(githubRepo)
+                    }
+                },
+                enabled = checkState != UpdateCheckResult.Checking,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("check_updates_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (githubRepo.isBlank()) {
+                        "Configurar repositório e verificar"
+                    } else {
+                        "Verificar atualizações"
+                    }
+                )
+            }
+        }
+    }
+
+    if (showRepoDialog) {
+        EditGithubRepoDialog(
+            initialRepo = githubRepo,
+            onDismiss = { showRepoDialog = false },
+            onSave = { rawRepo ->
+                val normalized = ReminderPreferences.normalizeGithubRepo(rawRepo)
+                onSaveRepo(normalized)
+                showRepoDialog = false
+                if (normalized.contains("/")) {
+                    runUpdateCheck(normalized)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EditGithubRepoDialog(
+    initialRepo: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var repoText by remember(initialRepo) { mutableStateOf(initialRepo) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidGlassCard(
+            shape = RoundedCornerShape(28.dp),
+            highlighted = true,
+            elevation = 10.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "Repositório de atualizações",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Digite o nome no formato usuario/repositorio ou cole o link do GitHub.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = repoText,
+                    onValueChange = { repoText = it },
+                    label = { Text("usuario/repositorio") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("github_repo_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text(stringResource(R.string.cancel_label))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onSave(repoText) },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("save_github_repo_button")
+                    ) {
+                        Text(stringResource(R.string.save_label))
+                    }
+                }
             }
         }
     }
@@ -1500,7 +1977,7 @@ private fun ThemeSelectionCard(
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1539,12 +2016,26 @@ private fun ThemeSelectionCard(
                     onClick = { onThemeSelected(AppThemeStyle.OCEANO) },
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 ThemeOptionTile(
                     style = AppThemeStyle.FLORESTA,
                     icon = Icons.Rounded.Park,
                     gradientColors = listOf(ForestDarkPrimary, ForestLightPrimary),
                     selected = selectedTheme == AppThemeStyle.FLORESTA,
                     onClick = { onThemeSelected(AppThemeStyle.FLORESTA) },
+                    modifier = Modifier.weight(1f)
+                )
+                ThemeOptionTile(
+                    style = AppThemeStyle.INVERNO,
+                    icon = Icons.Rounded.AcUnit,
+                    gradientColors = listOf(WinterDarkPrimary, WinterLightPrimary),
+                    selected = selectedTheme == AppThemeStyle.INVERNO,
+                    onClick = { onThemeSelected(AppThemeStyle.INVERNO) },
                     modifier = Modifier.weight(1f)
                 )
             }

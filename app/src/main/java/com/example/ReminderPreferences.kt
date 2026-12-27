@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class AppThemeStyle(val key: String, val label: String) {
     POR_DO_SOL("por_do_sol", "Pôr do Sol"),
     OCEANO("oceano", "Oceano"),
-    FLORESTA("floresta", "Floresta");
+    FLORESTA("floresta", "Floresta"),
+    INVERNO("inverno", "Inverno");
 
     companion object {
         fun fromKey(key: String?): AppThemeStyle {
@@ -19,24 +20,32 @@ enum class AppThemeStyle(val key: String, val label: String) {
 
 data class WakeAlarmConfig(
     val enabled: Boolean,
+    val wakeHour: Int = 7,
+    val wakeMinute: Int = 0,
     val title: String,
     val message: String,
     val vibrate: Boolean,
     val snoozeMinutes: Int,
-    val themeStyle: AppThemeStyle = AppThemeStyle.POR_DO_SOL
+    val themeStyle: AppThemeStyle = AppThemeStyle.POR_DO_SOL,
+    val githubRepo: String = ""
 )
 
 object ReminderPreferences {
     private const val PREFS_NAME = "wake_alarm_prefs"
     private const val KEY_ENABLED = "alarm_enabled"
+    private const val KEY_WAKE_HOUR = "alarm_wake_hour"
+    private const val KEY_WAKE_MINUTE = "alarm_wake_minute"
     private const val KEY_TITLE = "alarm_title"
     private const val KEY_MESSAGE = "alarm_message"
     private const val KEY_VIBRATE = "alarm_vibrate"
     private const val KEY_SNOOZE_MINUTES = "alarm_snooze_minutes"
     private const val KEY_THEME_STYLE = "app_theme_style"
+    private const val KEY_GITHUB_REPO = "updater_github_repo"
 
+    const val DEFAULT_WAKE_HOUR = 7
+    const val DEFAULT_WAKE_MINUTE = 0
     const val DEFAULT_TITLE = "Bom dia! Hora de acordar"
-    const val DEFAULT_MESSAGE = "São 07:00 da manhã. Um ótimo dia começa agora!"
+    const val DEFAULT_MESSAGE = "Hora de despertar! Um ótimo dia começa agora!"
 
     private val _themeFlow = MutableStateFlow(AppThemeStyle.POR_DO_SOL)
     private var themeInitialized = false
@@ -65,14 +74,45 @@ object ReminderPreferences {
 
     fun getConfig(context: Context): WakeAlarmConfig {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val hour = prefs.getInt(KEY_WAKE_HOUR, DEFAULT_WAKE_HOUR).coerceIn(0, 23)
+        val minute = prefs.getInt(KEY_WAKE_MINUTE, DEFAULT_WAKE_MINUTE).coerceIn(0, 59)
         return WakeAlarmConfig(
             enabled = prefs.getBoolean(KEY_ENABLED, true),
+            wakeHour = hour,
+            wakeMinute = minute,
             title = prefs.getString(KEY_TITLE, DEFAULT_TITLE) ?: DEFAULT_TITLE,
             message = prefs.getString(KEY_MESSAGE, DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE,
             vibrate = prefs.getBoolean(KEY_VIBRATE, true),
             snoozeMinutes = prefs.getInt(KEY_SNOOZE_MINUTES, 5),
-            themeStyle = AppThemeStyle.fromKey(prefs.getString(KEY_THEME_STYLE, AppThemeStyle.POR_DO_SOL.key))
+            themeStyle = AppThemeStyle.fromKey(prefs.getString(KEY_THEME_STYLE, AppThemeStyle.POR_DO_SOL.key)),
+            githubRepo = prefs.getString(KEY_GITHUB_REPO, "")?.trim().orEmpty()
         )
+    }
+
+    fun setGithubRepo(context: Context, repo: String) {
+        val normalized = normalizeGithubRepo(repo)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_GITHUB_REPO, normalized)
+            .apply()
+    }
+
+    fun normalizeGithubRepo(input: String): String {
+        val trimmed = input.trim()
+            .removePrefix("https://github.com/")
+            .removePrefix("http://github.com/")
+            .removePrefix("github.com/")
+            .trim('/')
+        val parts = trimmed.split('/').filter { it.isNotBlank() }
+        return if (parts.size >= 2) "${parts[0]}/${parts[1]}" else trimmed
+    }
+
+    fun setWakeTime(context: Context, hour: Int, minute: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_WAKE_HOUR, hour.coerceIn(0, 23))
+            .putInt(KEY_WAKE_MINUTE, minute.coerceIn(0, 59))
+            .apply()
     }
 
     fun setEnabled(context: Context, enabled: Boolean) {

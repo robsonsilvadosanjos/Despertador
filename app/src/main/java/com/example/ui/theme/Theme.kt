@@ -145,6 +145,52 @@ private val ForestLightColorScheme = lightColorScheme(
     outlineVariant = ForestLightOutlineVariant
 )
 
+private val WinterDarkColorScheme = darkColorScheme(
+    primary = WinterDarkPrimary,
+    onPrimary = WinterDarkOnPrimary,
+    primaryContainer = WinterDarkPrimaryContainer,
+    onPrimaryContainer = WinterDarkOnPrimaryContainer,
+    secondary = WinterDarkSecondary,
+    onSecondary = WinterDarkOnSecondary,
+    secondaryContainer = WinterDarkSecondaryContainer,
+    onSecondaryContainer = WinterDarkOnSecondaryContainer,
+    tertiary = WinterDarkTertiary,
+    onTertiary = WinterDarkOnTertiary,
+    tertiaryContainer = WinterDarkTertiaryContainer,
+    onTertiaryContainer = WinterDarkOnTertiaryContainer,
+    background = WinterDarkBackground,
+    onBackground = WinterDarkOnSurface,
+    surface = WinterDarkSurface,
+    onSurface = WinterDarkOnSurface,
+    surfaceVariant = WinterDarkSurfaceVariant,
+    onSurfaceVariant = WinterDarkOnSurfaceVariant,
+    outline = WinterDarkOutline,
+    outlineVariant = WinterDarkOutlineVariant
+)
+
+private val WinterLightColorScheme = lightColorScheme(
+    primary = WinterLightPrimary,
+    onPrimary = WinterLightOnPrimary,
+    primaryContainer = WinterLightPrimaryContainer,
+    onPrimaryContainer = WinterLightOnPrimaryContainer,
+    secondary = WinterLightSecondary,
+    onSecondary = WinterLightOnSecondary,
+    secondaryContainer = WinterLightSecondaryContainer,
+    onSecondaryContainer = WinterLightOnSecondaryContainer,
+    tertiary = WinterLightTertiary,
+    onTertiary = WinterLightOnTertiary,
+    tertiaryContainer = WinterLightTertiaryContainer,
+    onTertiaryContainer = WinterLightOnTertiaryContainer,
+    background = WinterLightBackground,
+    onBackground = WinterLightOnSurface,
+    surface = WinterLightSurface,
+    onSurface = WinterLightOnSurface,
+    surfaceVariant = WinterLightSurfaceVariant,
+    onSurfaceVariant = WinterLightOnSurfaceVariant,
+    outline = WinterLightOutline,
+    outlineVariant = WinterLightOutlineVariant
+)
+
 @Composable
 fun MyApplicationTheme(
     themeStyle: AppThemeStyle = AppThemeStyle.POR_DO_SOL,
@@ -155,6 +201,7 @@ fun MyApplicationTheme(
         AppThemeStyle.POR_DO_SOL -> if (darkTheme) SunsetDarkColorScheme else SunsetLightColorScheme
         AppThemeStyle.OCEANO -> if (darkTheme) OceanDarkColorScheme else OceanLightColorScheme
         AppThemeStyle.FLORESTA -> if (darkTheme) ForestDarkColorScheme else ForestLightColorScheme
+        AppThemeStyle.INVERNO -> if (darkTheme) WinterDarkColorScheme else WinterLightColorScheme
     }
 
     MaterialTheme(

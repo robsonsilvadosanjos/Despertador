@@ -35,7 +35,7 @@ object ReminderScheduler {
     fun scheduleDailyWakeAlarm(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val config = ReminderPreferences.getConfig(context)
-        val triggerAtMillis = nextTriggerMillis()
+        val triggerAtMillis = nextTriggerMillis(config.wakeHour, config.wakeMinute)
 
         val alarmPendingIntent = buildAlarmPendingIntent(
             context = context,
@@ -97,7 +97,7 @@ object ReminderScheduler {
         val config = ReminderPreferences.getConfig(context)
         if (!config.enabled) return null
 
-        val triggerMillis = nextTriggerMillis(nowMillis)
+        val triggerMillis = nextTriggerMillis(config.wakeHour, config.wakeMinute, nowMillis)
         val diffMinutes = ((triggerMillis - nowMillis).coerceAtLeast(0L) + 59_999L) / 60_000L
         val hours = diffMinutes / 60L
         val minutes = diffMinutes % 60L
@@ -108,8 +108,8 @@ object ReminderScheduler {
             nowCal.get(Calendar.DAY_OF_YEAR) == triggerCal.get(Calendar.DAY_OF_YEAR)
 
         return NextAlarmSummary(
-            hour = WAKE_HOUR,
-            minute = WAKE_MINUTE,
+            hour = config.wakeHour,
+            minute = config.wakeMinute,
             title = config.title,
             triggerTimeMillis = triggerMillis,
             remainingHours = hours,
@@ -143,11 +143,15 @@ object ReminderScheduler {
         }
     }
 
-    private fun nextTriggerMillis(nowMillis: Long = System.currentTimeMillis()): Long {
+    private fun nextTriggerMillis(
+        wakeHour: Int,
+        wakeMinute: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Long {
         val calendar = Calendar.getInstance().apply {
             timeInMillis = nowMillis
-            set(Calendar.HOUR_OF_DAY, WAKE_HOUR)
-            set(Calendar.MINUTE, WAKE_MINUTE)
+            set(Calendar.HOUR_OF_DAY, wakeHour)
+            set(Calendar.MINUTE, wakeMinute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
 

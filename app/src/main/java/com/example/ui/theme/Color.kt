@@ -158,3 +158,53 @@ val SolarAmber = Color(0xFFFF9636)
 val SolarCrimsonDusk = Color(0xFFE65324)
 val SolarWarmBloom = Color(0xFFFFBD59)
 
+// ==========================================
+// Tema 4: Inverno (Gelo & Neve)
+// ==========================================
+val WinterLightBackground = Color(0xFFF3F7FC)
+val WinterLightSurface = Color(0xFFFFFFFF)
+val WinterLightSurfaceVariant = Color(0xFFE3ECF6)
+val WinterLightOnSurface = Color(0xFF101C2B)
+val WinterLightOnSurfaceVariant = Color(0xFF4B5E73)
+val WinterLightOutline = Color(0xFFC1D1E2)
+val WinterLightOutlineVariant = Color(0xFFD9E4F0)
+
+val WinterLightPrimary = Color(0xFF2B6CB0)
+val WinterLightOnPrimary = Color(0xFFFFFFFF)
+val WinterLightPrimaryContainer = Color(0xFFD9EAFF)
+val WinterLightOnPrimaryContainer = Color(0xFF0A2E57)
+
+val WinterLightSecondary = Color(0xFF4A6FA5)
+val WinterLightOnSecondary = Color(0xFFFFFFFF)
+val WinterLightSecondaryContainer = Color(0xFFE1ECFA)
+val WinterLightOnSecondaryContainer = Color(0xFF172D4A)
+
+val WinterLightTertiary = Color(0xFF00838F)
+val WinterLightOnTertiary = Color(0xFFFFFFFF)
+val WinterLightTertiaryContainer = Color(0xFFCFF4F8)
+val WinterLightOnTertiaryContainer = Color(0xFF00363D)
+
+val WinterDarkBackground = Color(0xFF09111A)
+val WinterDarkSurface = Color(0xFF111C29)
+val WinterDarkSurfaceVariant = Color(0xFF1B2B3D)
+val WinterDarkOnSurface = Color(0xFFEDF4FC)
+val WinterDarkOnSurfaceVariant = Color(0xFFA7BBD0)
+val WinterDarkOutline = Color(0xFF31475E)
+val WinterDarkOutlineVariant = Color(0xFF223447)
+
+val WinterDarkPrimary = Color(0xFF8CC8FF)
+val WinterDarkOnPrimary = Color(0xFF043059)
+val WinterDarkPrimaryContainer = Color(0xFF134878)
+val WinterDarkOnPrimaryContainer = Color(0xFFD9EAFF)
+
+val WinterDarkSecondary = Color(0xFFB4D0F5)
+val WinterDarkOnSecondary = Color(0xFF152C49)
+val WinterDarkSecondaryContainer = Color(0xFF243E61)
+val WinterDarkOnSecondaryContainer = Color(0xFFE1ECFA)
+
+val WinterDarkTertiary = Color(0xFF7BE3EC)
+val WinterDarkOnTertiary = Color(0xFF00363C)
+val WinterDarkTertiaryContainer = Color(0xFF0D4F57)
+val WinterDarkOnTertiaryContainer = Color(0xFFCFF4F8)
+
+

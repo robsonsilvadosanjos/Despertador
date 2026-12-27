@@ -71,10 +71,10 @@ class AlarmService : Service() {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Despertador das 07:00",
+                "Despertador Diário",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Alarme diário para acordar às 07:00 da manhã"
+                description = "Alarme diário programado para despertar"
                 setSound(null, null)
                 enableVibration(false)
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
