@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Despertador 7h</string>
+    <string name="subtitle_daily_wake">Despertador diário às 07:00 da manhã</string>
+    <string name="next_alarm_badge">PRÓXIMO DESPERTAR</string>
+    <string name="alarm_default_title">Bom dia! Hora de acordar</string>
+    <string name="alarm_default_message">São 07:00 da manhã. Um ótimo dia começa agora!</string>
+    <string name="status_active">Ativo</string>
+    <string name="status_paused">Desativado</string>
+    <string name="edit_label">Editar</string>
+    <string name="test_alarm_label">Testar</string>
+    <string name="reschedule_alarm">Reprogramar Alarme 07:00</string>
+    <string name="alarm_settings_title">Preferências do Despertador</string>
+    <string name="vibration_label">Vibrar ao despertar</string>
+    <string name="snooze_duration_label">Tempo da soneca</string>
+    <string name="ringtone_label">Toque padrão do alarme</string>
+    <string name="system_status_title">Confiabilidade para Acordar</string>
+    <string name="notifications_permission_label">Permissão de notificações</string>
+    <string name="exact_alarm_permission_label">Alarmes exatos em segundo plano</string>
+    <string name="boot_reschedule_label">Reagendamento após reiniciar</string>
+    <string name="granted_label">Permitido</string>
+    <string name="pending_label">Pendente</string>
+    <string name="configure_label">Configurar</string>
+    <string name="save_label">Salvar</string>
+    <string name="cancel_label">Cancelar</string>
+    <string name="dismiss_alarm">Desligar Alarme</string>
+    <string name="snooze_alarm">Soneca</string>
+</resources>

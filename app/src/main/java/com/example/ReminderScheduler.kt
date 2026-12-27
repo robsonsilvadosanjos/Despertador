@@ -1,0 +1,183 @@
+package com.example
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import java.util.Calendar
+
+data class NextAlarmSummary(
+    val hour: Int,
+    val minute: Int,
+    val title: String,
+    val triggerTimeMillis: Long,
+    val remainingHours: Long,
+    val remainingMinutes: Long,
+    val isToday: Boolean
+)
+
+object ReminderScheduler {
+    const val WAKE_HOUR = 7
+    const val WAKE_MINUTE = 0
+    private const val ALARM_REQUEST_CODE = 700
+    private const val SNOOZE_REQUEST_CODE = 701
+
+    fun scheduleAlarms(context: Context) {
+        val config = ReminderPreferences.getConfig(context)
+        if (config.enabled) {
+            scheduleDailyWakeAlarm(context)
+        } else {
+            cancelDailyWakeAlarm(context)
+        }
+    }
+
+    fun scheduleDailyWakeAlarm(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val config = ReminderPreferences.getConfig(context)
+        val triggerAtMillis = nextTriggerMillis()
+
+        val alarmPendingIntent = buildAlarmPendingIntent(
+            context = context,
+            requestCode = ALARM_REQUEST_CODE,
+            title = config.title,
+            message = config.message,
+            isSnooze = false,
+            isTest = false
+        )
+
+        scheduleExactAlarmClock(context, alarmManager, triggerAtMillis, alarmPendingIntent)
+    }
+
+    fun scheduleSnooze(context: Context, minutes: Int) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val config = ReminderPreferences.getConfig(context)
+        val triggerAtMillis = System.currentTimeMillis() + minutes * 60_000L
+
+        val snoozePendingIntent = buildAlarmPendingIntent(
+            context = context,
+            requestCode = SNOOZE_REQUEST_CODE,
+            title = "Soneca • ${config.title}",
+            message = config.message,
+            isSnooze = true,
+            isTest = false
+        )
+
+        scheduleExactAlarmClock(context, alarmManager, triggerAtMillis, snoozePendingIntent)
+    }
+
+    fun cancelDailyWakeAlarm(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val config = ReminderPreferences.getConfig(context)
+        val pendingIntent = buildAlarmPendingIntent(
+            context = context,
+            requestCode = ALARM_REQUEST_CODE,
+            title = config.title,
+            message = config.message,
+            isSnooze = false,
+            isTest = false
+        )
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
+    }
+
+    fun canScheduleExact(context: Context): Boolean {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+    }
+
+    fun getNextAlarmSummary(
+        context: Context,
+        nowMillis: Long = System.currentTimeMillis()
+    ): NextAlarmSummary? {
+        val config = ReminderPreferences.getConfig(context)
+        if (!config.enabled) return null
+
+        val triggerMillis = nextTriggerMillis(nowMillis)
+        val diffMinutes = ((triggerMillis - nowMillis).coerceAtLeast(0L) + 59_999L) / 60_000L
+        val hours = diffMinutes / 60L
+        val minutes = diffMinutes % 60L
+
+        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val triggerCal = Calendar.getInstance().apply { timeInMillis = triggerMillis }
+        val isToday = nowCal.get(Calendar.YEAR) == triggerCal.get(Calendar.YEAR) &&
+            nowCal.get(Calendar.DAY_OF_YEAR) == triggerCal.get(Calendar.DAY_OF_YEAR)
+
+        return NextAlarmSummary(
+            hour = WAKE_HOUR,
+            minute = WAKE_MINUTE,
+            title = config.title,
+            triggerTimeMillis = triggerMillis,
+            remainingHours = hours,
+            remainingMinutes = minutes,
+            isToday = isToday
+        )
+    }
+
+    private fun scheduleExactAlarmClock(
+        context: Context,
+        alarmManager: AlarmManager,
+        triggerAtMillis: Long,
+        operation: PendingIntent
+    ) {
+        val showIntent = PendingIntent.getActivity(
+            context,
+            702,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        try {
+            val clockInfo = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+            alarmManager.setAlarmClock(clockInfo, operation)
+        } catch (e: SecurityException) {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                operation
+            )
+        }
+    }
+
+    private fun nextTriggerMillis(nowMillis: Long = System.currentTimeMillis()): Long {
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, WAKE_HOUR)
+            set(Calendar.MINUTE, WAKE_MINUTE)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+
+            if (timeInMillis <= nowMillis) {
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }
+        return calendar.timeInMillis
+    }
+
+    private fun buildAlarmPendingIntent(
+        context: Context,
+        requestCode: Int,
+        title: String,
+        message: String,
+        isSnooze: Boolean,
+        isTest: Boolean
+    ): PendingIntent {
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra("TITLE", title)
+            putExtra("MESSAGE", message)
+            putExtra("IS_SNOOZE", isSnooze)
+            putExtra("IS_TEST", isTest)
+        }
+
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+}

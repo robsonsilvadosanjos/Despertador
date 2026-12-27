@@ -1,0 +1,6 @@
+{
+  "name": "Despertador 7h",
+  "description": "Despertador diário automático para acordar todos os dias às 07:00 da manhã",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

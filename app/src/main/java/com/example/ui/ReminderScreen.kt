@@ -1,0 +1,1673 @@
+package com.example.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsPaused
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Snooze
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Water
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.AppThemeStyle
+import com.example.NextAlarmSummary
+import com.example.R
+import com.example.ReminderPreferences
+import com.example.ReminderReceiver
+import com.example.ReminderScheduler
+import com.example.WakeAlarmConfig
+import com.example.ui.theme.DuskSecondary
+import com.example.ui.theme.ForestDarkPrimary
+import com.example.ui.theme.ForestLightPrimary
+import com.example.ui.theme.LiquidGlassBackdrop
+import com.example.ui.theme.LiquidGlassCard
+import com.example.ui.theme.LiquidGlassPill
+import com.example.ui.theme.OceanDarkPrimary
+import com.example.ui.theme.OceanDarkSecondary
+import com.example.ui.theme.OceanLightPrimary
+import com.example.ui.theme.SolarAmber
+import com.example.ui.theme.SolarCoreWhite
+import com.example.ui.theme.SolarCrimsonDusk
+import com.example.ui.theme.SolarGold
+import com.example.ui.theme.SolarWarmBloom
+import com.example.ui.theme.SunrisePrimary
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun ReminderScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    var config by remember { mutableStateOf(ReminderPreferences.getConfig(context)) }
+    var hasNotificationPermission by remember { mutableStateOf(checkNotificationPermission(context)) }
+    var hasExactAlarmPermission by remember { mutableStateOf(ReminderScheduler.canScheduleExact(context)) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
+    var isVisible by remember { mutableStateOf(false) }
+
+    val ringtoneTitle = remember(context) { resolveAlarmRingtoneTitle(context) }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted
+        if (granted) {
+            ReminderScheduler.scheduleAlarms(context)
+            scope.launch {
+                snackbarHostState.showSnackbar("Permissão concedida! Alarme das 07:00 ativo.")
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        isVisible = true
+        while (true) {
+            delay(30_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasNotificationPermission = checkNotificationPermission(context)
+                hasExactAlarmPermission = ReminderScheduler.canScheduleExact(context)
+                config = ReminderPreferences.getConfig(context)
+                nowMillis = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val nextAlarm = remember(config, nowMillis) {
+        ReminderScheduler.getNextAlarmSummary(context, nowMillis)
+    }
+
+    fun showMessage(msg: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    fun toggleAlarm(enabled: Boolean) {
+        ReminderPreferences.setEnabled(context, enabled)
+        if (enabled) {
+            ReminderScheduler.scheduleDailyWakeAlarm(context)
+        } else {
+            ReminderScheduler.cancelDailyWakeAlarm(context)
+        }
+        config = ReminderPreferences.getConfig(context)
+        nowMillis = System.currentTimeMillis()
+        showMessage(
+            if (enabled) "Despertador diário das 07:00 ativado!" else "Despertador das 07:00 desativado."
+        )
+    }
+
+    fun triggerTestAlarm() {
+        val testIntent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra("TITLE", config.title)
+            putExtra("MESSAGE", config.message)
+            putExtra("IS_TEST", true)
+        }
+        context.sendBroadcast(testIntent)
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        LiquidGlassBackdrop(accentIntensity = if (config.enabled) 1f else 0.55f)
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            bottomBar = {
+                BottomSettingsBar(
+                    onOpenSettings = { showSettingsSheet = true }
+                )
+            }
+        ) { innerPadding ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 860.dp)
+                        .align(Alignment.TopCenter),
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = innerPadding.calculateTopPadding() + 14.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 20.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        HeaderSection()
+                    }
+
+                    item {
+                        AnimatedVisibility(
+                            visible = isVisible,
+                            enter = fadeIn(spring()) + slideInVertically(spring()) { it / 6 }
+                        ) {
+                            NextWakeHeroCard(nextAlarm = nextAlarm)
+                        }
+                    }
+
+                    item {
+                        WakeAlarmControlCard(
+                            config = config,
+                            onToggle = ::toggleAlarm,
+                            onEdit = { showEditDialog = true },
+                            onTest = ::triggerTestAlarm
+                        )
+                    }
+
+                    item {
+                        QuickActionsCard(
+                            enabled = config.enabled,
+                            onRescheduleAll = {
+                                ReminderPreferences.setEnabled(context, true)
+                                ReminderScheduler.scheduleDailyWakeAlarm(context)
+                                config = ReminderPreferences.getConfig(context)
+                                nowMillis = System.currentTimeMillis()
+                                showMessage("Despertador das 07:00 programado com sucesso!")
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditDialog) {
+        EditWakeAlarmDialog(
+            config = config,
+            onDismiss = { showEditDialog = false },
+            onSave = { newTitle, newMessage ->
+                ReminderPreferences.saveContent(context, newTitle, newMessage)
+                if (config.enabled) {
+                    ReminderScheduler.scheduleDailyWakeAlarm(context)
+                }
+                config = ReminderPreferences.getConfig(context)
+                showEditDialog = false
+                nowMillis = System.currentTimeMillis()
+                showMessage("Mensagem do despertador atualizada!")
+            }
+        )
+    }
+
+    if (showSettingsSheet) {
+        SettingsBottomSheet(
+            config = config,
+            ringtoneTitle = ringtoneTitle,
+            hasNotificationPermission = hasNotificationPermission,
+            hasExactAlarmPermission = hasExactAlarmPermission,
+            onDismiss = { showSettingsSheet = false },
+            onVibrateChange = { vibrate ->
+                ReminderPreferences.setVibrate(context, vibrate)
+                config = ReminderPreferences.getConfig(context)
+            },
+            onSnoozeChange = { minutes ->
+                ReminderPreferences.setSnoozeMinutes(context, minutes)
+                config = ReminderPreferences.getConfig(context)
+            },
+            onThemeChange = { style ->
+                ReminderPreferences.setThemeStyle(context, style)
+                config = ReminderPreferences.getConfig(context)
+            },
+            onRequestNotifications = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    openAppNotificationSettings(context)
+                }
+            },
+            onConfigureExactAlarm = { openExactAlarmSettings(context) },
+            onEditMessage = {
+                showSettingsSheet = false
+                showEditDialog = true
+            },
+            onOpenBatterySettings = { openBatteryOptimizationSettings(context) }
+        )
+    }
+}
+
+@Composable
+private fun HeaderSection() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.subtitle_daily_wake),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        AndaraiClockCard()
+    }
+}
+
+@Composable
+private fun AndaraiClockCard() {
+    val bahiaTimeZone = remember { TimeZone.getTimeZone("America/Bahia") }
+    var currentMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentMillis = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+
+    val calendar = remember(currentMillis) {
+        Calendar.getInstance(bahiaTimeZone).apply {
+            timeInMillis = currentMillis
+        }
+    }
+    val hourMin = String.format(
+        Locale.getDefault(),
+        "%02d:%02d",
+        calendar.get(Calendar.HOUR_OF_DAY),
+        calendar.get(Calendar.MINUTE)
+    )
+    val seconds = String.format(
+        Locale.getDefault(),
+        ":%02d",
+        calendar.get(Calendar.SECOND)
+    )
+    val amPm = if (calendar.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
+
+    LiquidGlassCard(
+        modifier = Modifier.testTag("andarai_clock_card"),
+        shape = RoundedCornerShape(20.dp),
+        highlighted = true,
+        elevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LocationOn,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = "Andaraí - BA",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = hourMin,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = seconds,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 2.dp)
+                )
+                Text(
+                    text = amPm,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextWakeHeroCard(nextAlarm: NextAlarmSummary?) {
+    val skyTopColor = if (nextAlarm != null) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val skyHorizonColor = if (nextAlarm != null) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val sunGlowColor = if (nextAlarm != null) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+    }
+    val contentColor = if (nextAlarm != null) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val solarTransition = rememberInfiniteTransition(label = "celestialSolarCycle")
+    val solarProgress by solarTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "solarArcProgress"
+    )
+    val coronaPulse by solarTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2_400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "coronaPulse"
+    )
+
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("next_alarm_hero_card"),
+        shape = RoundedCornerShape(28.dp),
+        tintColor = skyHorizonColor,
+        accentBorderColor = sunGlowColor,
+        highlighted = nextAlarm != null,
+        elevation = 8.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            skyTopColor.copy(alpha = 0.65f),
+                            skyHorizonColor.copy(alpha = 0.72f)
+                        )
+                    )
+                )
+        ) {
+            if (nextAlarm != null) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    // Sol realista nascendo na direita (t = 0), atravessando o céu e se pondo na esquerda (t = 1)
+                    val elevation = sin(solarProgress * PI).toFloat().coerceIn(0f, 1f)
+                    val edgeVisibility = when {
+                        solarProgress < 0.06f -> (solarProgress / 0.06f).coerceIn(0f, 1f)
+                        solarProgress > 0.94f -> ((1f - solarProgress) / 0.06f).coerceIn(0f, 1f)
+                        else -> 1f
+                    }
+
+                    val sunX = size.width * (0.93f - 0.86f * solarProgress)
+                    val horizonBaseY = size.height * 0.84f
+                    val peakY = size.height * 0.25f
+                    val sunY = horizonBaseY + (peakY - horizonBaseY) * elevation
+                    val sunCenter = Offset(sunX, sunY)
+
+                    // Temperatura de cor realista: vermelho/âmbar no nascer e pôr do sol, dourado branco no alto
+                    val limbColor = lerp(SolarCrimsonDusk, SolarAmber, elevation)
+                    val bloomColor = lerp(SolarAmber, SolarWarmBloom, elevation)
+
+                    // 1. Iluminação atmosférica ampla do céu seguindo o movimento do sol
+                    val skyBloomRadius = size.width * (0.68f + 0.22f * elevation)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.0f to bloomColor.copy(alpha = (0.36f + 0.12f * elevation) * edgeVisibility),
+                                0.40f to sunGlowColor.copy(alpha = 0.18f * edgeVisibility),
+                                1.0f to Color.Transparent
+                            ),
+                            center = sunCenter,
+                            radius = skyBloomRadius
+                        ),
+                        radius = skyBloomRadius,
+                        center = sunCenter
+                    )
+
+                    // 2. Raios volumétricos suaves acompanhando o sol
+                    val sunRadius = 11.5.dp.toPx()
+                    val rayCount = 10
+                    val innerRay = sunRadius * 1.4f
+                    val outerRay = sunRadius * (3.8f + 1.2f * elevation) * coronaPulse
+                    val rotationOffsetDeg = solarProgress * 45.0
+                    for (i in 0 until rayCount) {
+                        val angleRad = (rotationOffsetDeg + i * (360.0 / rayCount)) * (PI / 180.0)
+                        val start = Offset(
+                            x = sunCenter.x + (innerRay * cos(angleRad)).toFloat(),
+                            y = sunCenter.y + (innerRay * sin(angleRad)).toFloat()
+                        )
+                        val end = Offset(
+                            x = sunCenter.x + (outerRay * cos(angleRad)).toFloat(),
+                            y = sunCenter.y + (outerRay * sin(angleRad)).toFloat()
+                        )
+                        drawLine(
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    SolarGold.copy(alpha = 0.30f * edgeVisibility * (0.45f + 0.55f * elevation)),
+                                    Color.Transparent
+                                ),
+                                start = start,
+                                end = end
+                            ),
+                            start = start,
+                            end = end,
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+
+                    // 3. Corona solar externa luminosa
+                    val coronaRadius = sunRadius * 3.4f * coronaPulse
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.0f to SolarGold.copy(alpha = 0.56f * edgeVisibility),
+                                0.45f to limbColor.copy(alpha = 0.24f * edgeVisibility),
+                                1.0f to Color.Transparent
+                            ),
+                            center = sunCenter,
+                            radius = coronaRadius
+                        ),
+                        radius = coronaRadius,
+                        center = sunCenter
+                    )
+
+                    // 4. Disco solar realista (núcleo incandescente + fotosfera dourada + borda suave)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.00f to SolarCoreWhite.copy(alpha = 0.96f * edgeVisibility),
+                                0.38f to SolarGold.copy(alpha = 0.88f * edgeVisibility),
+                                0.72f to limbColor.copy(alpha = 0.55f * edgeVisibility),
+                                1.00f to Color.Transparent
+                            ),
+                            center = sunCenter,
+                            radius = sunRadius * 1.28f
+                        ),
+                        radius = sunRadius * 1.28f,
+                        center = sunCenter
+                    )
+
+                    // 5. Colinas do horizonte que cobrem o sol ao nascer na direita e ao se pôr na esquerda
+                    val backHill = Path().apply {
+                        moveTo(0f, size.height * 0.82f)
+                        quadraticTo(
+                            size.width * 0.35f,
+                            size.height * 0.68f,
+                            size.width * 0.72f,
+                            size.height * 0.84f
+                        )
+                        quadraticTo(
+                            size.width * 0.88f,
+                            size.height * 0.90f,
+                            size.width,
+                            size.height * 0.76f
+                        )
+                        lineTo(size.width, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+
+                    val frontHill = Path().apply {
+                        moveTo(0f, size.height * 0.92f)
+                        quadraticTo(
+                            size.width * 0.45f,
+                            size.height * 0.78f,
+                            size.width,
+                            size.height * 0.90f
+                        )
+                        lineTo(size.width, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+
+                    drawPath(path = backHill, color = sunGlowColor.copy(alpha = 0.18f))
+                    drawPath(path = frontHill, color = sunGlowColor.copy(alpha = 0.30f))
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 172.dp)
+                    .padding(24.dp),
+                verticalArrangement = if (nextAlarm != null) Arrangement.Bottom else Arrangement.spacedBy(12.dp)
+            ) {
+                if (nextAlarm != null) {
+                    val countdownText = buildCountdownText(nextAlarm.remainingHours, nextAlarm.remainingMinutes)
+
+                    Text(
+                        text = "07:00",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = contentColor
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = "Todos os dias • $countdownText",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = contentColor.copy(alpha = 0.92f)
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LiquidGlassPill(
+                            shape = CircleShape,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsPaused,
+                                    contentDescription = null,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Despertador desativado",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = contentColor
+                    )
+                    Text(
+                        text = "Ative o cartão das 07:00 abaixo para acordar todos os dias no horário programado.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = contentColor.copy(alpha = 0.85f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WakeAlarmControlCard(
+    config: WakeAlarmConfig,
+    onToggle: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onTest: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LiquidGlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("wake_alarm_card_7h"),
+        shape = RoundedCornerShape(24.dp),
+        highlighted = config.enabled,
+        elevation = if (config.enabled) 6.dp else 2.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "07:00",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (config.enabled) {
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                            }
+                        ) {
+                            Text(
+                                text = if (config.enabled) {
+                                    stringResource(R.string.status_active)
+                                } else {
+                                    stringResource(R.string.status_paused)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (config.enabled) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        ) {
+                            Text(
+                                text = "Todos os dias",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+
+                Switch(
+                    checked = config.enabled,
+                    onCheckedChange = onToggle,
+                    modifier = Modifier.testTag("switch_7h"),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = config.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = config.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onEdit,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("edit_button_7h"),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.edit_label),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = onTest,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("test_button_7h"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NotificationsActive,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.test_alarm_label),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlarmPreferencesCard(
+    config: WakeAlarmConfig,
+    ringtoneTitle: String,
+    onVibrateChange: (Boolean) -> Unit,
+    onSnoozeChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LiquidGlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("alarm_preferences_card"),
+        shape = RoundedCornerShape(24.dp),
+        elevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.alarm_settings_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Vibration,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.vibration_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Switch(
+                    checked = config.vibrate,
+                    onCheckedChange = onVibrateChange,
+                    modifier = Modifier.testTag("vibrate_switch")
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Snooze,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.snooze_duration_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(5, 10, 15).forEach { minutes ->
+                        FilterChip(
+                            selected = config.snoozeMinutes == minutes,
+                            onClick = { onSnoozeChange(minutes) },
+                            label = { Text("$minutes min") },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                            ),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("snooze_chip_${minutes}m")
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column {
+                    Text(
+                        text = stringResource(R.string.ringtone_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = ringtoneTitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemReliabilityCard(
+    hasNotificationPermission: Boolean,
+    hasExactAlarmPermission: Boolean,
+    onRequestNotifications: () -> Unit,
+    onConfigureExactAlarm: () -> Unit
+) {
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("system_reliability_card"),
+        shape = RoundedCornerShape(24.dp),
+        elevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.system_status_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            StatusRow(
+                icon = Icons.Rounded.NotificationsActive,
+                label = stringResource(R.string.notifications_permission_label),
+                isOk = hasNotificationPermission,
+                actionLabel = if (!hasNotificationPermission) stringResource(R.string.configure_label) else null,
+                actionTestTag = "grant_notifications_button",
+                onAction = onRequestNotifications
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            StatusRow(
+                icon = Icons.Rounded.Schedule,
+                label = stringResource(R.string.exact_alarm_permission_label),
+                isOk = hasExactAlarmPermission,
+                actionLabel = if (!hasExactAlarmPermission) stringResource(R.string.configure_label) else null,
+                actionTestTag = "configure_exact_alarm_button",
+                onAction = onConfigureExactAlarm
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            StatusRow(
+                icon = Icons.Rounded.RestartAlt,
+                label = stringResource(R.string.boot_reschedule_label),
+                isOk = true,
+                actionLabel = null,
+                actionTestTag = "",
+                onAction = {}
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusRow(
+    icon: ImageVector,
+    label: String,
+    isOk: Boolean,
+    actionLabel: String?,
+    actionTestTag: String,
+    onAction: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isOk) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (isOk) stringResource(R.string.granted_label) else stringResource(R.string.pending_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isOk) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        if (actionLabel != null) {
+            TextButton(
+                onClick = onAction,
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag(actionTestTag)
+            ) {
+                Text(actionLabel)
+            }
+        } else {
+            Icon(
+                imageVector = if (isOk) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                contentDescription = if (isOk) stringResource(R.string.granted_label) else stringResource(R.string.pending_label),
+                tint = if (isOk) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickActionsCard(
+    enabled: Boolean,
+    onRescheduleAll: () -> Unit
+) {
+    LiquidGlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        elevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = onRescheduleAll,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("reschedule_all_button"),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (enabled) {
+                        stringResource(R.string.reschedule_alarm)
+                    } else {
+                        "Ativar e Programar 07:00"
+                    },
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditWakeAlarmDialog(
+    config: WakeAlarmConfig,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit
+) {
+    var title by remember(config) { mutableStateOf(config.title) }
+    var message by remember(config) { mutableStateOf(config.message) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidGlassCard(
+            shape = RoundedCornerShape(28.dp),
+            highlighted = true,
+            elevation = 10.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "Personalizar Despertador 07:00",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Título ao acordar") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_title_input")
+                )
+
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it },
+                    label = { Text("Mensagem motivacional") },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_message_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text(stringResource(R.string.cancel_label))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onSave(title, message) },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("save_alarm_button")
+                    ) {
+                        Text(stringResource(R.string.save_label))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun buildCountdownText(hours: Long, minutes: Long): String {
+    return when {
+        hours == 0L && minutes <= 1L -> "toca em menos de 1 min"
+        hours == 0L -> "toca em $minutes min"
+        minutes == 0L -> "toca em ${hours}h"
+        else -> "toca em ${hours}h ${minutes}min"
+    }
+}
+
+private fun resolveAlarmRingtoneTitle(context: Context): String {
+    return try {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        val ringtone = uri?.let { RingtoneManager.getRingtone(context, it) }
+        ringtone?.getTitle(context)?.takeIf { it.isNotBlank() } ?: "Toque padrão do sistema"
+    } catch (_: Exception) {
+        "Toque padrão do sistema"
+    }
+}
+
+private fun checkNotificationPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+}
+
+private fun openAppNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    context.startActivity(intent)
+}
+
+private fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+            data = Uri.parse("package:${context.packageName}")
+        }
+        context.startActivity(intent)
+    }
+}
+
+private fun openBatteryOptimizationSettings(context: Context) {
+    try {
+        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${context.packageName}")
+        }
+        context.startActivity(fallback)
+    }
+}
+
+@Composable
+private fun BottomSettingsBar(onOpenSettings: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        LiquidGlassPill(
+            shape = RoundedCornerShape(28.dp),
+            tintColor = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier
+                .widthIn(max = 860.dp)
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("bottom_settings_button")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(onClick = onOpenSettings)
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Configurações",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsBottomSheet(
+    config: WakeAlarmConfig,
+    ringtoneTitle: String,
+    hasNotificationPermission: Boolean,
+    hasExactAlarmPermission: Boolean,
+    onDismiss: () -> Unit,
+    onVibrateChange: (Boolean) -> Unit,
+    onSnoozeChange: (Int) -> Unit,
+    onThemeChange: (AppThemeStyle) -> Unit,
+    onRequestNotifications: () -> Unit,
+    onConfigureExactAlarm: () -> Unit,
+    onEditMessage: () -> Unit,
+    onOpenBatterySettings: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LiquidGlassPill(
+                        shape = CircleShape,
+                        tintColor = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "Configurações",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Ajustes do despertador das 07:00",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                ThemeSelectionCard(
+                    selectedTheme = config.themeStyle,
+                    onThemeSelected = onThemeChange
+                )
+
+                AlarmPreferencesCard(
+                    config = config,
+                    ringtoneTitle = ringtoneTitle,
+                    onVibrateChange = onVibrateChange,
+                    onSnoozeChange = onSnoozeChange
+                )
+
+                SystemReliabilityCard(
+                    hasNotificationPermission = hasNotificationPermission,
+                    hasExactAlarmPermission = hasExactAlarmPermission,
+                    onRequestNotifications = onRequestNotifications,
+                    onConfigureExactAlarm = onConfigureExactAlarm
+                )
+
+                LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_more_options_card"),
+                    shape = RoundedCornerShape(24.dp),
+                    elevation = 4.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Personalização e Bateria",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+
+                        SettingsActionRow(
+                            icon = Icons.Outlined.Edit,
+                            title = "Personalizar mensagem do despertar",
+                            subtitle = config.title,
+                            onClick = onEditMessage
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                        SettingsActionRow(
+                            icon = Icons.Rounded.BatterySaver,
+                            title = "Otimização de bateria",
+                            subtitle = "Evitar bloqueio do alarme em segundo plano",
+                            onClick = onOpenBatterySettings
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSelectionCard(
+    selectedTheme: AppThemeStyle,
+    onThemeSelected: (AppThemeStyle) -> Unit
+) {
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_themes_card"),
+        shape = RoundedCornerShape(24.dp),
+        elevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Palette,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "Temas",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ThemeOptionTile(
+                    style = AppThemeStyle.POR_DO_SOL,
+                    icon = Icons.Rounded.WbTwilight,
+                    gradientColors = listOf(SunrisePrimary, DuskSecondary),
+                    selected = selectedTheme == AppThemeStyle.POR_DO_SOL,
+                    onClick = { onThemeSelected(AppThemeStyle.POR_DO_SOL) },
+                    modifier = Modifier.weight(1f)
+                )
+                ThemeOptionTile(
+                    style = AppThemeStyle.OCEANO,
+                    icon = Icons.Rounded.Water,
+                    gradientColors = listOf(OceanDarkPrimary, OceanLightPrimary, OceanDarkSecondary),
+                    selected = selectedTheme == AppThemeStyle.OCEANO,
+                    onClick = { onThemeSelected(AppThemeStyle.OCEANO) },
+                    modifier = Modifier.weight(1f)
+                )
+                ThemeOptionTile(
+                    style = AppThemeStyle.FLORESTA,
+                    icon = Icons.Rounded.Park,
+                    gradientColors = listOf(ForestDarkPrimary, ForestLightPrimary),
+                    selected = selectedTheme == AppThemeStyle.FLORESTA,
+                    onClick = { onThemeSelected(AppThemeStyle.FLORESTA) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeOptionTile(
+    style: AppThemeStyle,
+    icon: ImageVector,
+    gradientColors: List<Color>,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .defaultMinSize(minHeight = 96.dp)
+            .testTag("theme_option_${style.key}"),
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        },
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(gradientColors)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = style.label,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Text(
+                text = style.label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    LiquidGlassPill(
+        shape = RoundedCornerShape(16.dp),
+        tintColor = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
