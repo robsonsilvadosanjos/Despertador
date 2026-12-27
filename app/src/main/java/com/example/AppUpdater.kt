@@ -1,8 +1,15 @@
 package com.example
 
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -21,6 +28,18 @@ sealed interface UpdateCheckResult {
         val assetSizeBytes: Long,
         val downloadUrl: String,
         val releaseUrl: String
+    ) : UpdateCheckResult
+
+    data class Downloading(
+        val latestTag: String,
+        val progress: Float, // 0.0 to 1.0, or -1f if indeterminate
+        val downloadedBytes: Long,
+        val totalBytes: Long
+    ) : UpdateCheckResult
+
+    data class ReadyToInstall(
+        val latestTag: String,
+        val apkFile: File
     ) : UpdateCheckResult
 
     data class Error(val message: String) : UpdateCheckResult
@@ -44,8 +63,8 @@ object AppUpdater {
             val url = URL("https://api.github.com/repos/$cleanRepo/releases/latest")
             connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 8000
-                readTimeout = 8000
+                connectTimeout = 10000
+                readTimeout = 10000
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "Despertador7h-Android/${BuildConfig.VERSION_NAME}")
             }
@@ -54,6 +73,11 @@ object AppUpdater {
             if (code == HttpURLConnection.HTTP_NOT_FOUND) {
                 return@withContext UpdateCheckResult.Error(
                     "Nenhuma release encontrada em \"$cleanRepo\"."
+                )
+            }
+            if (code == 403 || code == 429) {
+                return@withContext UpdateCheckResult.Error(
+                    "Limite temporário de consultas ao GitHub atingido. Tente novamente mais tarde."
                 )
             }
             if (code !in 200..299) {
@@ -107,6 +131,108 @@ object AppUpdater {
             )
         } finally {
             connection?.disconnect()
+        }
+    }
+
+    suspend fun downloadApk(
+        context: Context,
+        downloadUrl: String,
+        assetName: String?,
+        latestTag: String,
+        onProgress: (Float, Long, Long) -> Unit
+    ): Result<File> = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            val fileName = assetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+                ?: "despertador-7h-${latestTag.replace("[^a-zA-Z0-9._-]".toRegex(), "_")}.apk"
+
+            val targetDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: File(context.cacheDir, "updates")
+            if (!targetDir.exists()) {
+                targetDir.mkdirs()
+            }
+            val destinationFile = File(targetDir, fileName)
+
+            var currentUrl = downloadUrl
+            var redirects = 0
+            while (redirects < 5) {
+                val urlObj = URL(currentUrl)
+                val conn = (urlObj.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Despertador7h-Android/${BuildConfig.VERSION_NAME}")
+                }
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val location = conn.getHeaderField("Location")
+                    conn.disconnect()
+                    if (!location.isNullOrBlank()) {
+                        currentUrl = location
+                        redirects++
+                        continue
+                    }
+                }
+                connection = conn
+                break
+            }
+
+            val conn = connection ?: return@withContext Result.failure(Exception("Falha ao conectar para download."))
+            val responseCode = conn.responseCode
+            if (responseCode !in 200..299) {
+                return@withContext Result.failure(Exception("Servidor retornou erro $responseCode ao baixar APK."))
+            }
+
+            val totalBytes = conn.contentLengthLong
+            var downloadedBytes = 0L
+
+            conn.inputStream.use { input ->
+                FileOutputStream(destinationFile).use { output ->
+                    val buffer = ByteArray(8192)
+                    var bytesRead: Int
+                    while (input.read(buffer).also { bytesRead = it } != -1) {
+                        output.write(buffer, 0, bytesRead)
+                        downloadedBytes += bytesRead
+                        val progress = if (totalBytes > 0) {
+                            (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+                        } else {
+                            -1f
+                        }
+                        onProgress(progress, downloadedBytes, totalBytes)
+                    }
+                    output.flush()
+                }
+            }
+
+            Result.success(destinationFile)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    fun installApk(context: Context, apkFile: File): Result<Unit> {
+        return try {
+            if (!apkFile.exists() || apkFile.length() == 0L) {
+                return Result.failure(Exception("Arquivo APK não encontrado ou corrompido."))
+            }
+
+            val apkUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(installIntent)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

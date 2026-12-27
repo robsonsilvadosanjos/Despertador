@@ -79,6 +79,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -156,6 +157,7 @@ import com.example.ui.theme.WinterDarkPrimary
 import com.example.ui.theme.WinterLightPrimary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -1671,6 +1673,81 @@ private fun AppUpdaterCard(
         }
     }
 
+    fun startDownloadAndInstall(updateInfo: UpdateCheckResult.UpdateAvailable) {
+        scope.launch {
+            checkState = UpdateCheckResult.Downloading(
+                latestTag = updateInfo.latestTag,
+                progress = 0f,
+                downloadedBytes = 0L,
+                totalBytes = updateInfo.assetSizeBytes
+            )
+            val downloadResult = AppUpdater.downloadApk(
+                context = context,
+                downloadUrl = updateInfo.downloadUrl,
+                assetName = updateInfo.assetName,
+                latestTag = updateInfo.latestTag
+            ) { progress, downloaded, total ->
+                checkState = UpdateCheckResult.Downloading(
+                    latestTag = updateInfo.latestTag,
+                    progress = progress,
+                    downloadedBytes = downloaded,
+                    totalBytes = total
+                )
+            }
+
+            downloadResult.fold(
+                onSuccess = { apkFile ->
+                    checkState = UpdateCheckResult.ReadyToInstall(
+                        latestTag = updateInfo.latestTag,
+                        apkFile = apkFile
+                    )
+                    if (canInstallPackages(context)) {
+                        val installResult = AppUpdater.installApk(context, apkFile)
+                        if (installResult.isFailure) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "Erro ao abrir o instalador: ${installResult.exceptionOrNull()?.message}",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } else {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Permita a instalação de fontes desconhecidas para prosseguir com a atualização.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        openInstallPackagesSettings(context)
+                    }
+                },
+                onFailure = { error ->
+                    checkState = UpdateCheckResult.Error(
+                        error.message ?: "Falha ao baixar atualização."
+                    )
+                }
+            )
+        }
+    }
+
+    fun launchInstallation(apkFile: File) {
+        if (canInstallPackages(context)) {
+            val installResult = AppUpdater.installApk(context, apkFile)
+            if (installResult.isFailure) {
+                android.widget.Toast.makeText(
+                    context,
+                    "Erro ao abrir o instalador: ${installResult.exceptionOrNull()?.message}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        } else {
+            android.widget.Toast.makeText(
+                context,
+                "Permita a instalação de apps desconhecidos para atualizar.",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            openInstallPackagesSettings(context)
+        }
+    }
+
     val currentVersionText = "Você está na versão mais recente (v${BuildConfig.VERSION_NAME})"
 
     Column(
@@ -1692,165 +1769,163 @@ private fun AppUpdaterCard(
             shape = RoundedCornerShape(28.dp),
             elevation = 4.dp
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        onClick = {
-                            if (githubRepo.isBlank()) {
-                                showRepoDialog = true
-                            } else {
-                                when (val st = checkState) {
-                                    is UpdateCheckResult.UpdateAvailable -> {
-                                        // Trigger download
-                                        try {
-                                            val request = android.app.DownloadManager.Request(Uri.parse(st.downloadUrl)).apply {
-                                                setTitle("Despertador 7h (${st.latestTag})")
-                                                setDescription("Baixando atualização...")
-                                                setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                                setDestinationInExternalPublicDir(
-                                                    android.os.Environment.DIRECTORY_DOWNLOADS,
-                                                    st.assetName ?: "despertador-7h-${st.latestTag}.apk"
-                                                )
-                                                allowScanningByMediaScanner()
-                                            }
-                                            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                                            dm.enqueue(request)
-                                            android.widget.Toast.makeText(
-                                                context,
-                                                "Download iniciado! Acompanhe na barra de notificações.",
-                                                android.widget.Toast.LENGTH_LONG
-                                            ).show()
-                                        } catch (e: Exception) {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(st.downloadUrl))
-                                            context.startActivity(intent)
-                                        }
-                                    }
-                                    else -> {
-                                        runUpdateCheck(githubRepo)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(
+                            onClick = {
+                                if (githubRepo.isBlank()) {
+                                    showRepoDialog = true
+                                } else {
+                                    when (val st = checkState) {
+                                        is UpdateCheckResult.ReadyToInstall -> launchInstallation(st.apkFile)
+                                        is UpdateCheckResult.UpdateAvailable -> startDownloadAndInstall(st)
+                                        is UpdateCheckResult.Downloading -> { /* aguardando download */ }
+                                        else -> runUpdateCheck(githubRepo)
                                     }
                                 }
                             }
-                        }
-                    )
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Left Icon in circular pill
-                LiquidGlassPill(
-                    shape = CircleShape,
-                    tintColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.size(52.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SystemUpdate,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(24.dp)
                         )
-                    }
-                }
-
-                // Middle Title and Subtitle
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(
-                        text = "Verificar atualizações",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    
-                    val subtitleText = when (val st = checkState) {
-                        UpdateCheckResult.Idle, is UpdateCheckResult.UpToDate -> currentVersionText
-                        UpdateCheckResult.Checking -> "Verificando atualizações no GitHub..."
-                        is UpdateCheckResult.UpdateAvailable -> "Nova versão disponível: ${st.latestTag}"
-                        is UpdateCheckResult.Error -> st.message
-                    }
-
-                    Text(
-                        text = subtitleText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                // Right side action pill button
-                val buttonText = when (checkState) {
-                    is UpdateCheckResult.UpdateAvailable -> "Atualizar"
-                    UpdateCheckResult.Checking -> "..."
-                    else -> "Atualizado"
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (checkState is UpdateCheckResult.UpdateAvailable) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                    },
-                    modifier = Modifier.testTag("check_updates_button")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clickable(
-                                onClick = {
-                                    if (githubRepo.isBlank()) {
-                                        showRepoDialog = true
-                                    } else {
-                                        when (val st = checkState) {
-                                            is UpdateCheckResult.UpdateAvailable -> {
-                                                try {
-                                                    val request = android.app.DownloadManager.Request(Uri.parse(st.downloadUrl)).apply {
-                                                        setTitle("Despertador 7h (${st.latestTag})")
-                                                        setDescription("Baixando atualização...")
-                                                        setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                                        setDestinationInExternalPublicDir(
-                                                            android.os.Environment.DIRECTORY_DOWNLOADS,
-                                                            st.assetName ?: "despertador-7h-${st.latestTag}.apk"
-                                                        )
-                                                        allowScanningByMediaScanner()
-                                                    }
-                                                    val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                                                    dm.enqueue(request)
-                                                    android.widget.Toast.makeText(
-                                                        context,
-                                                        "Download iniciado! Acompanhe na barra de notificações.",
-                                                        android.widget.Toast.LENGTH_LONG
-                                                    ).show()
-                                                } catch (e: Exception) {
-                                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(st.downloadUrl))
-                                                    context.startActivity(intent)
-                                                }
-                                            }
-                                            else -> {
-                                                runUpdateCheck(githubRepo)
-                                            }
-                                        }
-                                    }
-                                }
+                    // Left Icon in circular pill
+                    LiquidGlassPill(
+                        shape = CircleShape,
+                        tintColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                        modifier = Modifier.size(52.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp)
                             )
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
+                        }
+                    }
+
+                    // Middle Title and Subtitle
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = buttonText,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (checkState is UpdateCheckResult.UpdateAvailable) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
+                            text = "Verificar atualizações",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        val subtitleText = when (val st = checkState) {
+                            UpdateCheckResult.Idle, is UpdateCheckResult.UpToDate -> currentVersionText
+                            UpdateCheckResult.Checking -> "Verificando atualizações no GitHub..."
+                            is UpdateCheckResult.UpdateAvailable -> "Nova versão disponível: ${st.latestTag} • Toque para baixar"
+                            is UpdateCheckResult.Downloading -> {
+                                if (st.progress >= 0f) {
+                                    val pct = (st.progress * 100).toInt()
+                                    val currentMb = String.format(Locale.getDefault(), "%.1f", st.downloadedBytes / (1024f * 1024f))
+                                    val totalMb = String.format(Locale.getDefault(), "%.1f", st.totalBytes / (1024f * 1024f))
+                                    "Baixando atualização... $pct% ($currentMb / $totalMb MB)"
+                                } else {
+                                    val currentMb = String.format(Locale.getDefault(), "%.1f", st.downloadedBytes / (1024f * 1024f))
+                                    "Baixando atualização... ($currentMb MB)"
+                                }
                             }
+                            is UpdateCheckResult.ReadyToInstall -> "Download concluído! Toque em Instalar."
+                            is UpdateCheckResult.Error -> st.message
+                        }
+
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (checkState is UpdateCheckResult.Error) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // Right side action pill button
+                    val buttonText = when (val st = checkState) {
+                        is UpdateCheckResult.ReadyToInstall -> "Instalar"
+                        is UpdateCheckResult.UpdateAvailable -> "Atualizar"
+                        is UpdateCheckResult.Downloading -> {
+                            if (st.progress >= 0f) "${(st.progress * 100).toInt()}%" else "..."
+                        }
+                        UpdateCheckResult.Checking -> "..."
+                        is UpdateCheckResult.Error -> "Tentar"
+                        else -> "Atualizado"
+                    }
+
+                    val isHighlight = checkState is UpdateCheckResult.UpdateAvailable ||
+                            checkState is UpdateCheckResult.ReadyToInstall
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isHighlight) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                        },
+                        modifier = Modifier.testTag("check_updates_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clickable(
+                                    onClick = {
+                                        if (githubRepo.isBlank()) {
+                                            showRepoDialog = true
+                                        } else {
+                                            when (val st = checkState) {
+                                                is UpdateCheckResult.ReadyToInstall -> launchInstallation(st.apkFile)
+                                                is UpdateCheckResult.UpdateAvailable -> startDownloadAndInstall(st)
+                                                is UpdateCheckResult.Downloading -> { /* aguardando download */ }
+                                                else -> runUpdateCheck(githubRepo)
+                                            }
+                                        }
+                                    }
+                                )
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = buttonText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isHighlight) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // If downloading, show linear progress bar
+                if (checkState is UpdateCheckResult.Downloading) {
+                    val progress = (checkState as UpdateCheckResult.Downloading).progress
+                    if (progress >= 0f) {
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
                         )
                     }
                 }
