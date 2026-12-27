@@ -2,8 +2,8 @@
     <string name="app_name">Despertador 7h</string>
     <string name="subtitle_daily_wake">Despertador diário às 07:00 da manhã</string>
     <string name="next_alarm_badge">PRÓXIMO DESPERTAR</string>
-    <string name="alarm_default_title">Bom dia! Hora de acordar</string>
-    <string name="alarm_default_message">São 07:00 da manhã. Um ótimo dia começa agora!</string>
+    <string name="alarm_default_title">Bom dia! Hora de acordar!</string>
+    <string name="alarm_default_message">Hora de despertar! Um ótimo dia começa agora!</string>
     <string name="status_active">Ativo</string>
     <string name="status_paused">Desativado</string>
     <string name="edit_label">Editar</string>

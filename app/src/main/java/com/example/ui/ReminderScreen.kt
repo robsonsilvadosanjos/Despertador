@@ -71,6 +71,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Water
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -116,6 +117,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -201,10 +205,15 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
     var showTimePickerDialog by remember { mutableStateOf(false) }
     var showSleepTimePickerDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var showSchedulesSheet by remember { mutableStateOf(false) }
+    var showThemeSheet by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
     val formattedTime = remember(config.wakeHour, config.wakeMinute) {
         formatAlarmTime(config.wakeHour, config.wakeMinute)
+    }
+    val formattedSleepTime = remember(config.sleepHour, config.sleepMinute) {
+        formatAlarmTime(config.sleepHour, config.sleepMinute)
     }
     val ringtoneTitle = remember(context) { resolveAlarmRingtoneTitle(context) }
 
@@ -377,7 +386,24 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 BottomSettingsBar(
-                    onOpenSettings = { showSettingsSheet = true }
+                    isSchedulesOpen = showSchedulesSheet,
+                    isThemeOpen = showThemeSheet,
+                    isSettingsOpen = showSettingsSheet,
+                    onOpenSchedules = {
+                        showThemeSheet = false
+                        showSettingsSheet = false
+                        showSchedulesSheet = true
+                    },
+                    onOpenTheme = {
+                        showSchedulesSheet = false
+                        showSettingsSheet = false
+                        showThemeSheet = true
+                    },
+                    onOpenSettings = {
+                        showSchedulesSheet = false
+                        showThemeSheet = false
+                        showSettingsSheet = true
+                    }
                 )
             }
         ) { innerPadding ->
@@ -455,23 +481,6 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                                     useCustomIfSet = false
                                 )
                             }
-                        )
-                    }
-
-                    item {
-                        QuickActionsCard(
-                            formattedTime = formattedTime,
-                            onPickTime = { showTimePickerDialog = true }
-                        )
-                    }
-
-                    item {
-                        val formattedSleepTime = remember(config.sleepHour, config.sleepMinute) {
-                            formatAlarmTime(config.sleepHour, config.sleepMinute)
-                        }
-                        SleepQuickActionCard(
-                            formattedSleepTime = formattedSleepTime,
-                            onPickSleepTime = { showSleepTimePickerDialog = true }
                         )
                     }
                 }
@@ -564,6 +573,27 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
         )
     }
 
+    if (showSchedulesSheet) {
+        SchedulesBottomSheet(
+            formattedTime = formattedTime,
+            formattedSleepTime = formattedSleepTime,
+            onDismiss = { showSchedulesSheet = false },
+            onPickWakeTime = { showTimePickerDialog = true },
+            onPickSleepTime = { showSleepTimePickerDialog = true }
+        )
+    }
+
+    if (showThemeSheet) {
+        ThemeBottomSheet(
+            selectedTheme = config.themeStyle,
+            onDismiss = { showThemeSheet = false },
+            onThemeSelected = { style ->
+                ReminderPreferences.setThemeStyle(context, style)
+                config = ReminderPreferences.getConfig(context)
+            }
+        )
+    }
+
     if (showSettingsSheet) {
         SettingsBottomSheet(
             config = config,
@@ -595,10 +625,6 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
             },
             onSnoozeChange = { minutes ->
                 ReminderPreferences.setSnoozeMinutes(context, minutes)
-                config = ReminderPreferences.getConfig(context)
-            },
-            onThemeChange = { style ->
-                ReminderPreferences.setThemeStyle(context, style)
                 config = ReminderPreferences.getConfig(context)
             },
             onGithubRepoChange = { repo ->
@@ -729,10 +755,13 @@ private fun AndaraiClockCard() {
                     text = amPm,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 9.sp,
+                        lineHeight = 10.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
+                    modifier = Modifier
+                        .align(Alignment.Top)
+                        .padding(start = 4.dp, top = 3.dp)
                 )
             }
         }
@@ -745,20 +774,20 @@ private fun CelestialSolarCanvas(
     sunGlowColor: Color
 ) {
     val solarTransition = rememberInfiniteTransition(label = "celestialSolarCycle")
-    val solarProgress by solarTransition.animateFloat(
+    val solarProgressState = solarTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12_000, easing = LinearEasing),
+            animation = tween(durationMillis = 16_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "solarArcProgress"
     )
-    val coronaPulse by solarTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
+    val coronaPulseState = solarTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_400, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 3_000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "coronaPulse"
@@ -766,136 +795,181 @@ private fun CelestialSolarCanvas(
 
     Box(
         modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+
             val backHill = Path().apply {
-                moveTo(0f, size.height * 0.82f)
-                quadraticTo(
-                    size.width * 0.35f,
-                    size.height * 0.68f,
-                    size.width * 0.72f,
-                    size.height * 0.84f
-                )
-                quadraticTo(
-                    size.width * 0.88f,
-                    size.height * 0.90f,
-                    size.width,
-                    size.height * 0.76f
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
+                moveTo(0f, h * 0.82f)
+                quadraticTo(w * 0.35f, h * 0.68f, w * 0.72f, h * 0.84f)
+                quadraticTo(w * 0.88f, h * 0.90f, w, h * 0.76f)
+                lineTo(w, h)
+                lineTo(0f, h)
                 close()
             }
 
             val frontHill = Path().apply {
-                moveTo(0f, size.height * 0.92f)
-                quadraticTo(
-                    size.width * 0.45f,
-                    size.height * 0.78f,
-                    size.width,
-                    size.height * 0.90f
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
+                moveTo(0f, h * 0.92f)
+                quadraticTo(w * 0.45f, h * 0.78f, w, h * 0.90f)
+                lineTo(w, h)
+                lineTo(0f, h)
                 close()
             }
 
-            val backHillColor = sunGlowColor.copy(alpha = 0.18f)
-            val frontHillColor = sunGlowColor.copy(alpha = 0.30f)
+            val backHillColor = sunGlowColor.copy(alpha = 0.16f)
+            val frontHillColor = sunGlowColor.copy(alpha = 0.28f)
             val sunRadius = 11.5.dp.toPx()
             val rayStroke = 2.dp.toPx()
+            val rayCount = 10
+            val rayStepDeg = 360f / rayCount
+            val innerRay = sunRadius * 1.4f
+            val baseOuterRay = sunRadius * 4.4f
+            val skyBloomBaseRadius = w * 0.82f
+            val coronaBaseRadius = sunRadius * 3.5f
+            val discOuterRadius = sunRadius * 1.30f
+
+            // Persistent warm daylight/dawn wash so the card never looks dark before the sun arrives
+            val ambientSkyBrush = Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to SolarWarmBloom.copy(alpha = 0.14f),
+                    0.55f to SolarGold.copy(alpha = 0.22f),
+                    1.0f to SolarAmber.copy(alpha = 0.28f)
+                ),
+                startY = 0f,
+                endY = h
+            )
+
+            // Cached local-origin brushes drawn via translate/scale/rotate with zero per-frame allocations
+            val skyBloomBrush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to SolarWarmBloom.copy(alpha = 0.48f),
+                    0.42f to sunGlowColor.copy(alpha = 0.20f),
+                    1.0f to Color.Transparent
+                ),
+                center = Offset.Zero,
+                radius = skyBloomBaseRadius
+            )
+
+            val rayBrush = Brush.linearGradient(
+                colors = listOf(
+                    SolarGold.copy(alpha = 0.34f),
+                    Color.Transparent
+                ),
+                start = Offset(innerRay, 0f),
+                end = Offset(baseOuterRay, 0f)
+            )
+
+            val coronaBrush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to SolarGold.copy(alpha = 0.58f),
+                    0.46f to SolarAmber.copy(alpha = 0.26f),
+                    1.0f to Color.Transparent
+                ),
+                center = Offset.Zero,
+                radius = coronaBaseRadius
+            )
+
+            val discDayBrush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.00f to SolarCoreWhite.copy(alpha = 0.98f),
+                    0.38f to SolarGold.copy(alpha = 0.90f),
+                    0.72f to SolarAmber.copy(alpha = 0.62f),
+                    1.00f to Color.Transparent
+                ),
+                center = Offset.Zero,
+                radius = discOuterRadius
+            )
+
+            val discDawnBrush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.00f to SolarCoreWhite.copy(alpha = 0.94f),
+                    0.36f to SolarGold.copy(alpha = 0.80f),
+                    0.72f to SolarCrimsonDusk.copy(alpha = 0.56f),
+                    1.00f to Color.Transparent
+                ),
+                center = Offset.Zero,
+                radius = discOuterRadius
+            )
+
+            val rayStart = Offset(innerRay, 0f)
+            val rayEnd = Offset(baseOuterRay, 0f)
+            val horizonBaseY = h * 0.84f
+            val peakY = h * 0.25f
 
             onDrawBehind {
-                val progress = solarProgress
-                val pulse = coronaPulse
+                val progress = solarProgressState.value
+                val pulse = coronaPulseState.value
                 val elevation = sin(progress * PI).toFloat().coerceIn(0f, 1f)
                 val edgeVisibility = when {
-                    progress < 0.06f -> (progress / 0.06f).coerceIn(0f, 1f)
-                    progress > 0.94f -> ((1f - progress) / 0.06f).coerceIn(0f, 1f)
+                    progress < 0.05f -> (progress / 0.05f).coerceIn(0f, 1f)
+                    progress > 0.95f -> ((1f - progress) / 0.05f).coerceIn(0f, 1f)
                     else -> 1f
                 }
 
-                val sunX = size.width * (0.93f - 0.86f * progress)
-                val horizonBaseY = size.height * 0.84f
-                val peakY = size.height * 0.25f
+                // Always keep warm dawn brightness present before sunrise and after sunset
+                drawRect(brush = ambientSkyBrush)
+
+                val sunX = w * (0.93f - 0.86f * progress)
                 val sunY = horizonBaseY + (peakY - horizonBaseY) * elevation
-                val sunCenter = Offset(sunX, sunY)
 
-                val limbColor = lerp(SolarCrimsonDusk, SolarAmber, elevation)
-                val bloomColor = lerp(SolarAmber, SolarWarmBloom, elevation)
+                val bloomAlpha = (0.48f + 0.52f * elevation) * (0.55f + 0.45f * edgeVisibility)
+                val rayAlpha = edgeVisibility * (0.45f + 0.55f * elevation)
+                val rotationOffsetDeg = progress * 45f
+                val bloomScale = 0.88f + 0.20f * elevation
 
-                val skyBloomRadius = size.width * (0.68f + 0.22f * elevation)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to bloomColor.copy(alpha = (0.36f + 0.12f * elevation) * edgeVisibility),
-                            0.40f to sunGlowColor.copy(alpha = 0.18f * edgeVisibility),
-                            1.0f to Color.Transparent
-                        ),
-                        center = sunCenter,
-                        radius = skyBloomRadius
-                    ),
-                    radius = skyBloomRadius,
-                    center = sunCenter
-                )
+                translate(left = sunX, top = sunY) {
+                    scale(scale = bloomScale, pivot = Offset.Zero) {
+                        drawCircle(
+                            brush = skyBloomBrush,
+                            radius = skyBloomBaseRadius,
+                            center = Offset.Zero,
+                            alpha = bloomAlpha
+                        )
+                    }
 
-                val rayCount = 10
-                val innerRay = sunRadius * 1.4f
-                val outerRay = sunRadius * (3.8f + 1.2f * elevation) * pulse
-                val rotationOffsetDeg = progress * 45.0
-                for (i in 0 until rayCount) {
-                    val angleRad = (rotationOffsetDeg + i * (360.0 / rayCount)) * (PI / 180.0)
-                    val start = Offset(
-                        x = sunCenter.x + (innerRay * cos(angleRad)).toFloat(),
-                        y = sunCenter.y + (innerRay * sin(angleRad)).toFloat()
-                    )
-                    val end = Offset(
-                        x = sunCenter.x + (outerRay * cos(angleRad)).toFloat(),
-                        y = sunCenter.y + (outerRay * sin(angleRad)).toFloat()
-                    )
-                    drawLine(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                SolarGold.copy(alpha = 0.30f * edgeVisibility * (0.45f + 0.55f * elevation)),
-                                Color.Transparent
-                            ),
-                            start = start,
-                            end = end
-                        ),
-                        start = start,
-                        end = end,
-                        strokeWidth = rayStroke,
-                        cap = StrokeCap.Round
-                    )
+                    if (rayAlpha > 0.02f) {
+                        val rayScale = (0.86f + 0.26f * elevation) * pulse
+                        scale(scale = rayScale, pivot = Offset.Zero) {
+                            for (i in 0 until rayCount) {
+                                rotate(degrees = rotationOffsetDeg + i * rayStepDeg, pivot = Offset.Zero) {
+                                    drawLine(
+                                        brush = rayBrush,
+                                        start = rayStart,
+                                        end = rayEnd,
+                                        strokeWidth = rayStroke,
+                                        cap = StrokeCap.Round,
+                                        alpha = rayAlpha
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    scale(scale = pulse, pivot = Offset.Zero) {
+                        drawCircle(
+                            brush = coronaBrush,
+                            radius = coronaBaseRadius,
+                            center = Offset.Zero,
+                            alpha = 0.32f + 0.68f * edgeVisibility
+                        )
+                    }
+
+                    if (elevation < 0.99f) {
+                        drawCircle(
+                            brush = discDawnBrush,
+                            radius = discOuterRadius,
+                            center = Offset.Zero,
+                            alpha = edgeVisibility * (1f - elevation)
+                        )
+                    }
+                    if (elevation > 0.01f) {
+                        drawCircle(
+                            brush = discDayBrush,
+                            radius = discOuterRadius,
+                            center = Offset.Zero,
+                            alpha = edgeVisibility * elevation
+                        )
+                    }
                 }
-
-                val coronaRadius = sunRadius * 3.4f * pulse
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to SolarGold.copy(alpha = 0.56f * edgeVisibility),
-                            0.45f to limbColor.copy(alpha = 0.24f * edgeVisibility),
-                            1.0f to Color.Transparent
-                        ),
-                        center = sunCenter,
-                        radius = coronaRadius
-                    ),
-                    radius = coronaRadius,
-                    center = sunCenter
-                )
-
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.00f to SolarCoreWhite.copy(alpha = 0.96f * edgeVisibility),
-                            0.38f to SolarGold.copy(alpha = 0.88f * edgeVisibility),
-                            0.72f to limbColor.copy(alpha = 0.55f * edgeVisibility),
-                            1.00f to Color.Transparent
-                        ),
-                        center = sunCenter,
-                        radius = sunRadius * 1.28f
-                    ),
-                    radius = sunRadius * 1.28f,
-                    center = sunCenter
-                )
 
                 drawPath(path = backHill, color = backHillColor)
                 drawPath(path = frontHill, color = frontHillColor)
@@ -911,25 +985,35 @@ private fun NextWakeHeroCard(
     enabled: Boolean,
     onToggle: (Boolean) -> Unit
 ) {
-    val skyTopColor = if (nextAlarm != null) {
-        MaterialTheme.colorScheme.secondaryContainer
+    val colorScheme = MaterialTheme.colorScheme
+    val isActive = nextAlarm != null
+    val skyTopColor = if (isActive) {
+        lerp(colorScheme.secondaryContainer, colorScheme.primaryContainer, 0.38f)
     } else {
-        MaterialTheme.colorScheme.surfaceVariant
+        colorScheme.surfaceVariant
     }
-    val skyHorizonColor = if (nextAlarm != null) {
-        MaterialTheme.colorScheme.primaryContainer
+    val skyHorizonColor = if (isActive) {
+        colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceVariant
+        colorScheme.surfaceVariant
     }
-    val sunGlowColor = if (nextAlarm != null) {
-        MaterialTheme.colorScheme.primary
+    val sunGlowColor = if (isActive) {
+        colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+        colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
     }
-    val contentColor = if (nextAlarm != null) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+    val contentColor = if (isActive) {
+        colorScheme.onPrimaryContainer
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        colorScheme.onSurfaceVariant
+    }
+    val skyBrush = remember(skyTopColor, skyHorizonColor, isActive) {
+        Brush.verticalGradient(
+            colors = listOf(
+                skyTopColor.copy(alpha = if (isActive) 0.72f else 0.65f),
+                skyHorizonColor.copy(alpha = if (isActive) 0.82f else 0.72f)
+            )
+        )
     }
 
     LiquidGlassCard(
@@ -939,22 +1023,15 @@ private fun NextWakeHeroCard(
         shape = GlassHeroShape,
         tintColor = skyHorizonColor,
         accentBorderColor = sunGlowColor,
-        highlighted = nextAlarm != null,
+        highlighted = isActive,
         elevation = 8.dp
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            skyTopColor.copy(alpha = 0.65f),
-                            skyHorizonColor.copy(alpha = 0.72f)
-                        )
-                    )
-                )
+                .background(skyBrush)
         ) {
-            if (nextAlarm != null) {
+            if (isActive) {
                 CelestialSolarCanvas(
                     modifier = Modifier.matchParentSize(),
                     sunGlowColor = sunGlowColor
@@ -1156,7 +1233,7 @@ private fun WakeAlarmControlCard(
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.NotificationsActive,
+                        imageVector = Icons.Rounded.WbSunny,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1179,7 +1256,7 @@ private fun WakeAlarmControlCard(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.RecordVoiceOver,
-                            contentDescription = stringResource(R.string.listen_preview_label),
+                            contentDescription = "Ouvir frase do despertar",
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1254,7 +1331,7 @@ private fun SleepAlarmControlCard(
                         color = LunarAccentBorder.copy(alpha = 0.22f)
                     ) {
                         Text(
-                            text = "Todos os dias",
+                            text = "Todas as noites",
                             style = MaterialTheme.typography.labelSmall,
                             color = LunarMoonCore,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
@@ -1361,7 +1438,7 @@ private fun SleepAlarmControlCard(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.RecordVoiceOver,
-                            contentDescription = stringResource(R.string.listen_preview_label),
+                            contentDescription = "Ouvir frase da noite",
                             tint = LunarMoonCore,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1799,20 +1876,20 @@ private fun QuickActionsCard(
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Schedule,
+                            imageVector = Icons.Rounded.WbSunny,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp)
                         )
                         Column {
                             Text(
-                                text = "Escolher horário",
+                                text = "Escolher horário de acordar",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Toque para definir qualquer hora e minuto",
+                                text = "Toque para alterar a hora de acordar",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -1892,7 +1969,7 @@ private fun SleepQuickActionCard(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Toque para alterar a hora de ir dormir",
+                                text = "Toque para alterar a hora de dormir",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -2183,12 +2260,19 @@ private fun openBatteryOptimizationSettings(context: Context) {
 }
 
 @Composable
-private fun BottomSettingsBar(onOpenSettings: () -> Unit) {
+private fun BottomSettingsBar(
+    isSchedulesOpen: Boolean,
+    isThemeOpen: Boolean,
+    isSettingsOpen: Boolean,
+    onOpenSchedules: () -> Unit,
+    onOpenTheme: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         LiquidGlassPill(
@@ -2197,30 +2281,212 @@ private fun BottomSettingsBar(onOpenSettings: () -> Unit) {
             modifier = Modifier
                 .widthIn(max = 860.dp)
                 .fillMaxWidth()
-                .height(54.dp)
-                .testTag("bottom_settings_button")
+                .height(62.dp)
+                .testTag("bottom_navigation_bar")
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clickable(onClick = onOpenSettings)
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(20.dp)
+                BottomBarDockItem(
+                    icon = Icons.Rounded.Schedule,
+                    label = "Horários",
+                    selected = isSchedulesOpen,
+                    testTag = "bottom_schedules_button",
+                    onClick = onOpenSchedules,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Configurações",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+
+                BottomBarDockItem(
+                    icon = Icons.Rounded.Palette,
+                    label = "Tema",
+                    selected = isThemeOpen,
+                    testTag = "bottom_theme_button",
+                    onClick = onOpenTheme,
+                    modifier = Modifier.weight(1f)
+                )
+
+                BottomBarDockItem(
+                    icon = Icons.Rounded.Settings,
+                    label = "Configurações",
+                    selected = isSettingsOpen,
+                    testTag = "bottom_settings_button",
+                    onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun BottomBarDockItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+
+    Box(
+        modifier = modifier
+            .height(54.dp)
+            .clip(GlassPillShape)
+            .background(if (selected) activeBg else Color.Transparent)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SchedulesBottomSheet(
+    formattedTime: String,
+    formattedSleepTime: String,
+    onDismiss: () -> Unit,
+    onPickWakeTime: () -> Unit,
+    onPickSleepTime: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LiquidGlassPill(
+                    shape = CircleShape,
+                    tintColor = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Text(
+                    text = "Horários",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            QuickActionsCard(
+                formattedTime = formattedTime,
+                onPickTime = onPickWakeTime
+            )
+
+            SleepQuickActionCard(
+                formattedSleepTime = formattedSleepTime,
+                onPickSleepTime = onPickSleepTime
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeBottomSheet(
+    selectedTheme: AppThemeStyle,
+    onDismiss: () -> Unit,
+    onThemeSelected: (AppThemeStyle) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LiquidGlassPill(
+                    shape = CircleShape,
+                    tintColor = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Text(
+                    text = "Tema",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            ThemeSelectionCard(
+                selectedTheme = selectedTheme,
+                onThemeSelected = onThemeSelected
+            )
         }
     }
 }
@@ -2240,7 +2506,6 @@ private fun SettingsBottomSheet(
     onPickCustomAudio: () -> Unit,
     onRemoveCustomAudio: () -> Unit,
     onSnoozeChange: (Int) -> Unit,
-    onThemeChange: (AppThemeStyle) -> Unit,
     onGithubRepoChange: (String) -> Unit,
     onRequestNotifications: () -> Unit,
     onConfigureExactAlarm: () -> Unit,
@@ -2290,11 +2555,6 @@ private fun SettingsBottomSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-
-                ThemeSelectionCard(
-                    selectedTheme = config.themeStyle,
-                    onThemeSelected = onThemeChange
-                )
 
                 AlarmPreferencesCard(
                     config = config,

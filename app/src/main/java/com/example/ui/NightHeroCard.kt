@@ -32,6 +32,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.NextAlarmSummary
@@ -80,20 +82,20 @@ private fun CelestialLunarCanvas(
     modifier: Modifier = Modifier
 ) {
     val lunarTransition = rememberInfiniteTransition(label = "celestialLunarCycle")
-    val moonProgress by lunarTransition.animateFloat(
+    val moonProgressState = lunarTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12_000, easing = LinearEasing),
+            animation = tween(durationMillis = 16_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "moonArcProgress"
     )
-    val twinklePhase by lunarTransition.animateFloat(
+    val twinklePhaseState = lunarTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4_200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 4_800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "starTwinkle"
@@ -101,126 +103,132 @@ private fun CelestialLunarCanvas(
 
     Box(
         modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+
             val backHill = Path().apply {
-                moveTo(0f, size.height * 0.80f)
-                quadraticTo(
-                    size.width * 0.30f,
-                    size.height * 0.66f,
-                    size.width * 0.65f,
-                    size.height * 0.82f
-                )
-                quadraticTo(
-                    size.width * 0.86f,
-                    size.height * 0.90f,
-                    size.width,
-                    size.height * 0.74f
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
+                moveTo(0f, h * 0.80f)
+                quadraticTo(w * 0.30f, h * 0.66f, w * 0.65f, h * 0.82f)
+                quadraticTo(w * 0.86f, h * 0.90f, w, h * 0.74f)
+                lineTo(w, h)
+                lineTo(0f, h)
                 close()
             }
 
             val frontHill = Path().apply {
-                moveTo(0f, size.height * 0.90f)
-                quadraticTo(
-                    size.width * 0.50f,
-                    size.height * 0.76f,
-                    size.width,
-                    size.height * 0.88f
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
+                moveTo(0f, h * 0.90f)
+                quadraticTo(w * 0.50f, h * 0.76f, w, h * 0.88f)
+                lineTo(w, h)
+                lineTo(0f, h)
                 close()
             }
 
+            val backHillColor = LunarBackHill.copy(alpha = 0.92f)
             val moonRadius = 15.dp.toPx()
+            val haloBaseRadius = moonRadius * 4.0f
+            val horizonBaseY = h * 0.88f
+            val peakY = h * 0.25f
+
             val starPoints = NightStars.map { spec ->
                 Triple(
-                    Offset(size.width * spec.xFraction, size.height * spec.yFraction),
+                    Offset(w * spec.xFraction, h * spec.yFraction),
                     spec.radiusDp.dp.toPx(),
                     spec.phase
                 )
             }
 
+            // Cached local-origin brushes drawn via translate/scale with zero per-frame allocations
+            val haloBrush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to LunarMoonHalo.copy(alpha = 0.40f),
+                    0.42f to LunarMoonHalo.copy(alpha = 0.16f),
+                    1.0f to Color.Transparent
+                ),
+                center = Offset.Zero,
+                radius = haloBaseRadius
+            )
+
+            val moonDiscBrush = Brush.radialGradient(
+                colors = listOf(LunarMoonCore, LunarMoonShade),
+                center = Offset(-moonRadius * 0.28f, -moonRadius * 0.28f),
+                radius = moonRadius * 1.4f
+            )
+
+            val crater1Center = Offset(-moonRadius * 0.26f, -moonRadius * 0.12f)
+            val crater2Center = Offset(moonRadius * 0.24f, moonRadius * 0.22f)
+            val crater3Center = Offset(moonRadius * 0.16f, -moonRadius * 0.32f)
+            val crater1Radius = moonRadius * 0.19f
+            val crater2Radius = moonRadius * 0.13f
+            val crater3Radius = moonRadius * 0.09f
+
             onDrawBehind {
                 // Twinkling stars
-                val phase = twinklePhase
-                for ((center, radius, starPhase) in starPoints) {
-                    val twinkle = (0.45f + 0.55f * ((sin(phase + starPhase) + 1f) * 0.5f))
+                val phase = twinklePhaseState.value
+                for (i in starPoints.indices) {
+                    val (center, radius, starPhase) = starPoints[i]
+                    val twinkle = 0.45f + 0.55f * ((sin(phase + starPhase) + 1f) * 0.5f)
                     drawCircle(
-                        color = LunarStarWhite.copy(alpha = twinkle * 0.88f),
+                        color = LunarStarWhite,
                         radius = radius,
-                        center = center
+                        center = center,
+                        alpha = twinkle * 0.88f
                     )
                 }
 
-                // Moon arc rising from behind the mountain and setting behind it (matches the sun)
-                val progress = moonProgress
+                // Moon arc rising from behind the mountain and setting behind it
+                val progress = moonProgressState.value
                 val elevation = sin(progress * PI).toFloat().coerceIn(0f, 1f)
                 val edgeVisibility = when {
-                    progress < 0.06f -> (progress / 0.06f).coerceIn(0f, 1f)
-                    progress > 0.94f -> ((1f - progress) / 0.06f).coerceIn(0f, 1f)
+                    progress < 0.05f -> (progress / 0.05f).coerceIn(0f, 1f)
+                    progress > 0.95f -> ((1f - progress) / 0.05f).coerceIn(0f, 1f)
                     else -> 1f
                 }
 
-                val moonX = size.width * (0.93f - 0.86f * progress)
-                val horizonBaseY = size.height * 0.88f
-                val peakY = size.height * 0.25f
+                val moonX = w * (0.93f - 0.86f * progress)
                 val moonY = horizonBaseY + (peakY - horizonBaseY) * elevation
-                val moonCenter = Offset(moonX, moonY)
+                val haloScale = 0.90f + 0.20f * elevation
 
-                // Wide soft moonlight atmosphere
-                val haloRadius = moonRadius * (3.6f + 0.8f * elevation)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to LunarMoonHalo.copy(alpha = (0.32f + 0.10f * elevation) * edgeVisibility),
-                            0.42f to LunarMoonHalo.copy(alpha = 0.14f * edgeVisibility),
-                            1.0f to Color.Transparent
-                        ),
-                        center = moonCenter,
-                        radius = haloRadius
-                    ),
-                    radius = haloRadius,
-                    center = moonCenter
-                )
+                translate(left = moonX, top = moonY) {
+                    scale(scale = haloScale, pivot = Offset.Zero) {
+                        drawCircle(
+                            brush = haloBrush,
+                            radius = haloBaseRadius,
+                            center = Offset.Zero,
+                            alpha = (0.72f + 0.28f * elevation) * (0.35f + 0.65f * edgeVisibility)
+                        )
+                    }
 
-                // Moon disc with luminous gradient
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            LunarMoonCore.copy(alpha = edgeVisibility),
-                            LunarMoonShade.copy(alpha = edgeVisibility)
-                        ),
-                        center = Offset(
-                            moonCenter.x - moonRadius * 0.28f,
-                            moonCenter.y - moonRadius * 0.28f
-                        ),
-                        radius = moonRadius * 1.4f
-                    ),
-                    radius = moonRadius,
-                    center = moonCenter
-                )
+                    if (edgeVisibility > 0.01f) {
+                        drawCircle(
+                            brush = moonDiscBrush,
+                            radius = moonRadius,
+                            center = Offset.Zero,
+                            alpha = edgeVisibility
+                        )
 
-                // Subtle craters
-                drawCircle(
-                    color = LunarCrater.copy(alpha = 0.45f * edgeVisibility),
-                    radius = moonRadius * 0.19f,
-                    center = Offset(moonCenter.x - moonRadius * 0.26f, moonCenter.y - moonRadius * 0.12f)
-                )
-                drawCircle(
-                    color = LunarCrater.copy(alpha = 0.35f * edgeVisibility),
-                    radius = moonRadius * 0.13f,
-                    center = Offset(moonCenter.x + moonRadius * 0.24f, moonCenter.y + moonRadius * 0.22f)
-                )
-                drawCircle(
-                    color = LunarCrater.copy(alpha = 0.30f * edgeVisibility),
-                    radius = moonRadius * 0.09f,
-                    center = Offset(moonCenter.x + moonRadius * 0.16f, moonCenter.y - moonRadius * 0.32f)
-                )
+                        drawCircle(
+                            color = LunarCrater,
+                            radius = crater1Radius,
+                            center = crater1Center,
+                            alpha = 0.45f * edgeVisibility
+                        )
+                        drawCircle(
+                            color = LunarCrater,
+                            radius = crater2Radius,
+                            center = crater2Center,
+                            alpha = 0.35f * edgeVisibility
+                        )
+                        drawCircle(
+                            color = LunarCrater,
+                            radius = crater3Radius,
+                            center = crater3Center,
+                            alpha = 0.30f * edgeVisibility
+                        )
+                    }
+                }
 
                 // Nocturnal rolling hills silhouette drawn over the moon so it rises and sets behind them
-                drawPath(path = backHill, color = LunarBackHill.copy(alpha = 0.92f))
+                drawPath(path = backHill, color = backHillColor)
                 drawPath(path = frontHill, color = LunarFrontHill)
             }
         }
@@ -304,38 +312,52 @@ fun NightSleepHeroCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Column {
-                    Text(
-                        text = formattedSleepTime,
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (sleepEnabled) LunarTextPrimary else LunarTextSecondary
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    val subtitle = if (sleepSummary != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (sleepSummary != null) {
                         val countdown = when {
                             sleepSummary.remainingHours == 0L && sleepSummary.remainingMinutes <= 1L ->
-                                "em menos de 1 min"
+                                "lembra em menos de 1 min"
                             sleepSummary.remainingHours == 0L ->
-                                "em ${sleepSummary.remainingMinutes} min"
+                                "lembra em ${sleepSummary.remainingMinutes} min"
                             sleepSummary.remainingMinutes == 0L ->
-                                "em ${sleepSummary.remainingHours}h"
+                                "lembra em ${sleepSummary.remainingHours}h"
                             else ->
-                                "em ${sleepSummary.remainingHours}h ${sleepSummary.remainingMinutes}min"
+                                "lembra em ${sleepSummary.remainingHours}h ${sleepSummary.remainingMinutes}min"
                         }
-                        "$sleepMessage • $countdown"
-                    } else {
-                        "$sleepMessage (desativado)"
-                    }
 
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = LunarTextSecondary
-                    )
+                        Text(
+                            text = formattedSleepTime,
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = LunarTextPrimary
+                        )
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Text(
+                            text = sleepMessage,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = LunarTextPrimary.copy(alpha = 0.94f)
+                        )
+
+                        Text(
+                            text = "Todas as noites • $countdown",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LunarTextSecondary
+                        )
+                    } else {
+                        Text(
+                            text = "Hora de dormir desativada",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = LunarTextSecondary
+                        )
+                        Text(
+                            text = "Ative o botão acima para lembrar todas as noites às $formattedSleepTime.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LunarTextSecondary.copy(alpha = 0.85f)
+                        )
+                    }
                 }
             }
         }

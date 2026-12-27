@@ -65,7 +65,7 @@ object ReminderPreferences {
     const val DEFAULT_SLEEP_MINUTE = 0
     const val DEFAULT_SLEEP_MESSAGE = "É hora de dormir."
     const val DEFAULT_SLEEP_SUBTITLE = "Descanse bem para acordar renovado!"
-    const val DEFAULT_TITLE = "Bom dia! Hora de acordar"
+    const val DEFAULT_TITLE = "Bom dia! Hora de acordar!"
     const val DEFAULT_MESSAGE = "Hora de despertar! Um ótimo dia começa agora!"
 
     private val _themeFlow = MutableStateFlow(AppThemeStyle.POR_DO_SOL)
