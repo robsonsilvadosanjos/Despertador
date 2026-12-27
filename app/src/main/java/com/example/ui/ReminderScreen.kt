@@ -23,6 +23,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -185,6 +186,7 @@ import com.example.ui.theme.MidnightLightPrimary
 import com.example.ui.theme.SakuraDarkPrimary
 import com.example.ui.theme.SakuraDarkSecondary
 import com.example.ui.theme.SakuraLightPrimary
+import com.example.ui.theme.AdaptiveFrostedDragHandle
 import com.example.ui.theme.GlassCardShape
 import com.example.ui.theme.GlassDialogShape
 import com.example.ui.theme.GlassHeroShape
@@ -193,6 +195,8 @@ import com.example.ui.theme.GlassPillShape
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LiquidGlassCard
 import com.example.ui.theme.LiquidGlassPill
+import com.example.ui.theme.adaptiveFrostedScrimColor
+import com.example.ui.theme.adaptiveFrostedSheetContainerColor
 import com.example.ui.theme.LunarAccentBorder
 import com.example.ui.theme.LunarMoonCore
 import com.example.ui.theme.LunarSkyMid
@@ -1085,8 +1089,8 @@ private fun NextWakeHeroCard(
     val skyBrush = remember(skyTopColor, skyHorizonColor, isActive) {
         Brush.verticalGradient(
             colors = listOf(
-                skyTopColor.copy(alpha = if (isActive) 0.72f else 0.65f),
-                skyHorizonColor.copy(alpha = if (isActive) 0.82f else 0.72f)
+                skyTopColor.copy(alpha = if (isActive) 0.54f else 0.46f),
+                skyHorizonColor.copy(alpha = if (isActive) 0.64f else 0.54f)
             )
         )
     }
@@ -1364,8 +1368,8 @@ private fun SleepAlarmControlCard(
     val cardGradient = remember(config.sleepEnabled) {
         Brush.verticalGradient(
             colors = listOf(
-                LunarSkyTop.copy(alpha = if (config.sleepEnabled) 0.55f else 0.38f),
-                LunarSkyMid.copy(alpha = if (config.sleepEnabled) 0.65f else 0.45f)
+                LunarSkyTop.copy(alpha = if (config.sleepEnabled) 0.42f else 0.28f),
+                LunarSkyMid.copy(alpha = if (config.sleepEnabled) 0.52f else 0.36f)
             )
         )
     }
@@ -2436,11 +2440,32 @@ private fun BottomBarDockItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+    val activeBrush = remember(MaterialTheme.colorScheme.primaryContainer, selected) {
+        if (selected) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.26f),
+                    Color.Transparent
+                )
+            )
+        } else {
+            null
+        }
+    }
+    val activeBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.66f)
     val contentColor = if (selected) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {
         MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    val selectedBorderModifier = if (selected) {
+        Modifier.border(
+            width = 1.dp,
+            color = Color.White.copy(alpha = 0.48f),
+            shape = GlassPillShape
+        )
+    } else {
+        Modifier
     }
 
     Box(
@@ -2448,6 +2473,8 @@ private fun BottomBarDockItem(
             .height(54.dp)
             .clip(GlassPillShape)
             .background(if (selected) activeBg else Color.Transparent)
+            .then(if (activeBrush != null) Modifier.background(activeBrush) else Modifier)
+            .then(selectedBorderModifier)
             .clickable(onClick = onClick)
             .testTag(testTag)
             .padding(horizontal = 4.dp),
@@ -2491,7 +2518,9 @@ private fun SchedulesBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+        containerColor = adaptiveFrostedSheetContainerColor(),
+        scrimColor = adaptiveFrostedScrimColor(),
+        dragHandle = { AdaptiveFrostedDragHandle() }
     ) {
         Column(
             modifier = Modifier
@@ -2552,7 +2581,9 @@ private fun ThemeBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+        containerColor = adaptiveFrostedSheetContainerColor(),
+        scrimColor = adaptiveFrostedScrimColor(),
+        dragHandle = { AdaptiveFrostedDragHandle() }
     ) {
         Column(
             modifier = Modifier
@@ -2615,7 +2646,9 @@ private fun SoundsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+        containerColor = adaptiveFrostedSheetContainerColor(),
+        scrimColor = adaptiveFrostedScrimColor(),
+        dragHandle = { AdaptiveFrostedDragHandle() }
     ) {
         Column(
             modifier = Modifier
@@ -2686,7 +2719,9 @@ private fun SettingsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+        containerColor = adaptiveFrostedSheetContainerColor(),
+        scrimColor = adaptiveFrostedScrimColor(),
+        dragHandle = { AdaptiveFrostedDragHandle() }
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -3294,9 +3329,31 @@ private fun ThemeOptionTile(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val borderColor = if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
-    val borderStroke = remember(selected, borderColor) {
-        BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor)
+    val borderBrush = remember(selected, colorScheme.primary, colorScheme.outlineVariant) {
+        if (selected) {
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.72f), colorScheme.primary)
+            )
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.45f),
+                    colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
+            )
+        }
+    }
+    val borderStroke = remember(selected, borderBrush) {
+        BorderStroke(width = if (selected) 1.8.dp else 1.dp, brush = borderBrush)
+    }
+
+    val tileSheen = remember(selected) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (selected) 0.24f else 0.16f),
+                Color.Transparent
+            )
+        )
     }
 
     Surface(
@@ -3306,15 +3363,16 @@ private fun ThemeOptionTile(
             .testTag("theme_option_${spec.style.key}"),
         shape = GlassNestedShape,
         color = if (selected) {
-            colorScheme.primaryContainer.copy(alpha = 0.55f)
+            colorScheme.primaryContainer.copy(alpha = 0.58f)
         } else {
-            colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            colorScheme.surfaceVariant.copy(alpha = 0.44f)
         },
         border = borderStroke
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(tileSheen)
                 .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)

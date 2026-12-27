@@ -272,13 +272,17 @@ fun NightSleepHeroCard(
     val skyBrush = remember(sleepEnabled) {
         if (sleepEnabled) {
             Brush.verticalGradient(
-                colors = listOf(LunarSkyTop, LunarSkyMid, LunarSkyHorizon)
+                colors = listOf(
+                    LunarSkyTop.copy(alpha = 0.78f),
+                    LunarSkyMid.copy(alpha = 0.72f),
+                    LunarSkyHorizon.copy(alpha = 0.66f)
+                )
             )
         } else {
             Brush.verticalGradient(
                 colors = listOf(
-                    LunarSkyMid.copy(alpha = 0.72f),
-                    LunarSkyHorizon.copy(alpha = 0.65f)
+                    LunarSkyMid.copy(alpha = 0.54f),
+                    LunarSkyHorizon.copy(alpha = 0.48f)
                 )
             )
         }
