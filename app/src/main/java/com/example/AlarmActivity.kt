@@ -58,13 +58,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.ui.theme.GlassCardShape
+import com.example.ui.theme.GlassNestedShape
+import com.example.ui.theme.GlassPillShape
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LiquidGlassCard
 import com.example.ui.theme.LiquidGlassPill
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 
 class AlarmActivity : ComponentActivity() {
@@ -219,7 +221,7 @@ private fun WakeUpRingScreen(
 
                 LiquidGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = GlassCardShape,
                     highlighted = true,
                     elevation = 8.dp
                 ) {
@@ -256,7 +258,7 @@ private fun WakeUpRingScreen(
                         .fillMaxWidth()
                         .height(60.dp)
                         .testTag("dismiss_alarm_button"),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = GlassPillShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.94f),
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -275,7 +277,7 @@ private fun WakeUpRingScreen(
                 }
 
                 LiquidGlassPill(
-                    shape = RoundedCornerShape(28.dp),
+                    shape = GlassPillShape,
                     tintColor = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -310,5 +312,8 @@ private fun WakeUpRingScreen(
 }
 
 private fun formatNow(): String {
-    return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    val cal = Calendar.getInstance()
+    val hour = cal.get(Calendar.HOUR_OF_DAY)
+    val minute = cal.get(Calendar.MINUTE)
+    return String.format(Locale.getDefault(), "%02d:%02d", hour, minute)
 }

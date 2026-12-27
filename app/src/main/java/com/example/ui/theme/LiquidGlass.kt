@@ -17,9 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -29,9 +29,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+// Formas padrão arredondadas e harmônicas (continuous curvature / squircle)
+val GlassCardShape = RoundedCornerShape(30.dp)
+val GlassHeroShape = RoundedCornerShape(32.dp)
+val GlassDialogShape = RoundedCornerShape(32.dp)
+val GlassNestedShape = RoundedCornerShape(20.dp)
+val GlassPillShape = RoundedCornerShape(50)
+
 /**
- * Fundo atmosférico com orbes luminosos sutis que dão profundidade e refração
- * aos cartões em vidro líquido (Liquid Glass) sem sobrecarregar a GPU.
+ * Fundo atmosférico com orbes luminosos dinâmicos de alta profundidade e refração
+ * óptica líquida (Liquid Glass) otimizado com drawWithCache para taxa de quadros perfeita.
  */
 @Composable
 fun LiquidGlassBackdrop(
@@ -49,7 +56,7 @@ fun LiquidGlassBackdrop(
         initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12_000, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 14_000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "orbDrift"
@@ -64,34 +71,49 @@ fun LiquidGlassBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationX = drift * 18.dp.toPx()
-                    translationY = -drift * 12.dp.toPx()
+                    translationX = drift * 22.dp.toPx()
+                    translationY = -drift * 14.dp.toPx()
                 }
                 .drawWithCache {
-                    val topOrbCenter = Offset(size.width * 0.85f, size.height * 0.14f)
-                    val topOrbRadius = size.maxDimension * 0.55f
-                    val topOrbAlpha = (if (isDark) 0.24f else 0.22f) * accentIntensity
+                    val w = size.width
+                    val h = size.height
+                    val maxD = size.maxDimension
 
-                    val midOrbCenter = Offset(size.width * 0.12f, size.height * 0.45f)
-                    val midOrbRadius = size.maxDimension * 0.48f
-                    val midOrbAlpha = (if (isDark) 0.22f else 0.16f) * accentIntensity
+                    val topOrbCenter = Offset(w * 0.82f, h * 0.12f)
+                    val topOrbRadius = maxD * 0.58f
+                    val topOrbAlpha = (if (isDark) 0.28f else 0.24f) * accentIntensity
 
-                    val bottomOrbCenter = Offset(size.width * 0.72f, size.height * 0.88f)
-                    val bottomOrbRadius = size.maxDimension * 0.44f
-                    val bottomOrbAlpha = (if (isDark) 0.14f else 0.12f) * accentIntensity
+                    val midOrbCenter = Offset(w * 0.10f, h * 0.42f)
+                    val midOrbRadius = maxD * 0.50f
+                    val midOrbAlpha = (if (isDark) 0.24f else 0.18f) * accentIntensity
+
+                    val bottomOrbCenter = Offset(w * 0.75f, h * 0.86f)
+                    val bottomOrbRadius = maxD * 0.48f
+                    val bottomOrbAlpha = (if (isDark) 0.18f else 0.14f) * accentIntensity
 
                     val topBrush = Brush.radialGradient(
-                        colors = listOf(primary.copy(alpha = topOrbAlpha), Color.Transparent),
+                        colors = listOf(
+                            primary.copy(alpha = topOrbAlpha),
+                            primary.copy(alpha = topOrbAlpha * 0.35f),
+                            Color.Transparent
+                        ),
                         center = topOrbCenter,
                         radius = topOrbRadius
                     )
                     val midBrush = Brush.radialGradient(
-                        colors = listOf(secondary.copy(alpha = midOrbAlpha), Color.Transparent),
+                        colors = listOf(
+                            secondary.copy(alpha = midOrbAlpha),
+                            secondary.copy(alpha = midOrbAlpha * 0.30f),
+                            Color.Transparent
+                        ),
                         center = midOrbCenter,
                         radius = midOrbRadius
                     )
                     val bottomBrush = Brush.radialGradient(
-                        colors = listOf(tertiary.copy(alpha = bottomOrbAlpha), Color.Transparent),
+                        colors = listOf(
+                            tertiary.copy(alpha = bottomOrbAlpha),
+                            Color.Transparent
+                        ),
                         center = bottomOrbCenter,
                         radius = bottomOrbRadius
                     )
@@ -107,13 +129,13 @@ fun LiquidGlassBackdrop(
 }
 
 /**
- * Superfície estilo Apple Liquid Glass com corpo translúcido, brilho especular
- * diagonal e borda refrativa luminosa (rim highlight).
+ * Cartão estilo Apple Liquid Glass aprimorado: curvatura contínua suavizada,
+ * reflexo de refração especular no topo e borda de vidro multifásica fosca.
  */
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = GlassCardShape,
     tintColor: Color = MaterialTheme.colorScheme.surface,
     accentBorderColor: Color = MaterialTheme.colorScheme.primary,
     highlighted: Boolean = false,
@@ -121,43 +143,48 @@ fun LiquidGlassCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
+
     val topBodyAlpha = when {
-        highlighted && isDark -> 0.56f
-        highlighted -> 0.86f
-        isDark -> 0.52f
-        else -> 0.82f
+        highlighted && isDark -> 0.60f
+        highlighted -> 0.88f
+        isDark -> 0.54f
+        else -> 0.84f
     }
     val bottomBodyAlpha = when {
-        highlighted && isDark -> 0.34f
-        highlighted -> 0.68f
-        isDark -> 0.30f
-        else -> 0.62f
+        highlighted && isDark -> 0.36f
+        highlighted -> 0.70f
+        isDark -> 0.32f
+        else -> 0.64f
     }
 
-    val specularTopAlpha = if (isDark) 0.16f else 0.55f
-    val rimTopAlpha = if (isDark) 0.34f else 0.85f
+    val rimTopAlpha = if (isDark) 0.42f else 0.90f
     val rimBottomAlpha = if (highlighted) {
-        if (isDark) 0.28f else 0.34f
+        if (isDark) 0.32f else 0.40f
     } else {
-        if (isDark) 0.10f else 0.22f
+        if (isDark) 0.12f else 0.25f
+    }
+    val specularAlpha = if (isDark) 0.18f else 0.50f
+
+    val borderBrush = remember(accentBorderColor, highlighted, isDark, rimTopAlpha, rimBottomAlpha) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = rimTopAlpha),
+                accentBorderColor.copy(alpha = if (highlighted) 0.45f else 0.22f),
+                Color.White.copy(alpha = rimBottomAlpha)
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+        )
     }
 
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = rimTopAlpha),
-            accentBorderColor.copy(alpha = if (highlighted) 0.38f else 0.18f),
-            Color.White.copy(alpha = rimBottomAlpha)
+    val glassBodyBrush = remember(tintColor, topBodyAlpha, bottomBodyAlpha) {
+        Brush.verticalGradient(
+            colors = listOf(
+                tintColor.copy(alpha = topBodyAlpha),
+                tintColor.copy(alpha = bottomBodyAlpha)
+            )
         )
-    )
-
-    val glassBodyBrush = Brush.verticalGradient(
-        colors = listOf(
-            tintColor.copy(alpha = topBodyAlpha),
-            tintColor.copy(alpha = bottomBodyAlpha)
-        )
-    )
-
-    val sheenColor = Color.White.copy(alpha = specularTopAlpha)
+    }
 
     Surface(
         modifier = modifier,
@@ -170,19 +197,30 @@ fun LiquidGlassCard(
             modifier = Modifier
                 .clip(shape)
                 .background(glassBodyBrush)
-                .drawBehind {
-                    // Reflexo especular superior característico de vidro líquido
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                sheenColor,
-                                Color.White.copy(alpha = specularTopAlpha * 0.25f),
-                                Color.Transparent
-                            ),
-                            start = Offset(0f, 0f),
-                            end = Offset(size.width * 0.85f, size.height * 0.65f)
-                        )
+                .drawWithCache {
+                    val sheenBrush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.White.copy(alpha = specularAlpha),
+                            0.35f to Color.White.copy(alpha = specularAlpha * 0.28f),
+                            0.70f to Color.Transparent
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width * 0.85f, size.height * 0.65f)
                     )
+
+                    val topGlowBrush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = specularAlpha * 0.35f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.30f, 0f),
+                        radius = size.width * 0.55f
+                    )
+
+                    onDrawBehind {
+                        drawRect(brush = sheenBrush)
+                        drawRect(brush = topGlowBrush)
+                    }
                 },
             content = content
         )
@@ -190,23 +228,36 @@ fun LiquidGlassCard(
 }
 
 /**
- * Cápsula flutuante em vidro líquido para barras, chips e contadores compactos.
+ * Pílula em vidro líquido para botões e contadores compactos com curvatura orgânica.
  */
 @Composable
 fun LiquidGlassPill(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(50),
+    shape: Shape = GlassPillShape,
     tintColor: Color = MaterialTheme.colorScheme.surface,
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.36f else 0.88f),
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-            Color.White.copy(alpha = if (isDark) 0.12f else 0.35f)
+
+    val borderBrush = remember(isDark) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark) 0.40f else 0.90f),
+                Color.White.copy(alpha = if (isDark) 0.15f else 0.35f)
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(0f, Float.POSITIVE_INFINITY)
         )
-    )
+    }
+
+    val bodyBrush = remember(tintColor, isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                tintColor.copy(alpha = if (isDark) 0.65f else 0.88f),
+                tintColor.copy(alpha = if (isDark) 0.42f else 0.70f)
+            )
+        )
+    }
 
     Surface(
         modifier = modifier,
@@ -218,14 +269,7 @@ fun LiquidGlassPill(
         Box(
             modifier = Modifier
                 .clip(shape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            tintColor.copy(alpha = if (isDark) 0.62f else 0.86f),
-                            tintColor.copy(alpha = if (isDark) 0.40f else 0.68f)
-                        )
-                    )
-                ),
+                .background(bodyBrush),
             content = content
         )
     }

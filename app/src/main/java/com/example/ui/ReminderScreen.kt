@@ -108,6 +108,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -141,6 +142,11 @@ import com.example.WakeAlarmConfig
 import com.example.ui.theme.DuskSecondary
 import com.example.ui.theme.ForestDarkPrimary
 import com.example.ui.theme.ForestLightPrimary
+import com.example.ui.theme.GlassCardShape
+import com.example.ui.theme.GlassDialogShape
+import com.example.ui.theme.GlassHeroShape
+import com.example.ui.theme.GlassNestedShape
+import com.example.ui.theme.GlassPillShape
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LiquidGlassCard
 import com.example.ui.theme.LiquidGlassPill
@@ -434,11 +440,9 @@ private fun AndaraiClockCard() {
         }
     }
 
-    val calendar = remember(currentMillis) {
-        Calendar.getInstance(bahiaTimeZone).apply {
-            timeInMillis = currentMillis
-        }
-    }
+    val calendar = remember { Calendar.getInstance(bahiaTimeZone) }
+    calendar.timeInMillis = currentMillis
+
     val hourMin = String.format(
         Locale.getDefault(),
         "%02d:%02d",
@@ -454,24 +458,24 @@ private fun AndaraiClockCard() {
 
     LiquidGlassCard(
         modifier = Modifier.testTag("andarai_clock_card"),
-        shape = RoundedCornerShape(20.dp),
+        shape = GlassNestedShape,
         highlighted = true,
         elevation = 4.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.LocationOn,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(13.dp)
                 )
                 Text(
                     text = "Andaraí - BA",
@@ -515,6 +519,171 @@ private fun AndaraiClockCard() {
 }
 
 @Composable
+private fun CelestialSolarCanvas(
+    modifier: Modifier = Modifier,
+    sunGlowColor: Color
+) {
+    val solarTransition = rememberInfiniteTransition(label = "celestialSolarCycle")
+    val solarProgress by solarTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "solarArcProgress"
+    )
+    val coronaPulse by solarTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2_400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "coronaPulse"
+    )
+
+    Box(
+        modifier = modifier.drawWithCache {
+            val backHill = Path().apply {
+                moveTo(0f, size.height * 0.82f)
+                quadraticTo(
+                    size.width * 0.35f,
+                    size.height * 0.68f,
+                    size.width * 0.72f,
+                    size.height * 0.84f
+                )
+                quadraticTo(
+                    size.width * 0.88f,
+                    size.height * 0.90f,
+                    size.width,
+                    size.height * 0.76f
+                )
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+
+            val frontHill = Path().apply {
+                moveTo(0f, size.height * 0.92f)
+                quadraticTo(
+                    size.width * 0.45f,
+                    size.height * 0.78f,
+                    size.width,
+                    size.height * 0.90f
+                )
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+
+            val backHillColor = sunGlowColor.copy(alpha = 0.18f)
+            val frontHillColor = sunGlowColor.copy(alpha = 0.30f)
+            val sunRadius = 11.5.dp.toPx()
+            val rayStroke = 2.dp.toPx()
+
+            onDrawBehind {
+                val progress = solarProgress
+                val pulse = coronaPulse
+                val elevation = sin(progress * PI).toFloat().coerceIn(0f, 1f)
+                val edgeVisibility = when {
+                    progress < 0.06f -> (progress / 0.06f).coerceIn(0f, 1f)
+                    progress > 0.94f -> ((1f - progress) / 0.06f).coerceIn(0f, 1f)
+                    else -> 1f
+                }
+
+                val sunX = size.width * (0.93f - 0.86f * progress)
+                val horizonBaseY = size.height * 0.84f
+                val peakY = size.height * 0.25f
+                val sunY = horizonBaseY + (peakY - horizonBaseY) * elevation
+                val sunCenter = Offset(sunX, sunY)
+
+                val limbColor = lerp(SolarCrimsonDusk, SolarAmber, elevation)
+                val bloomColor = lerp(SolarAmber, SolarWarmBloom, elevation)
+
+                val skyBloomRadius = size.width * (0.68f + 0.22f * elevation)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to bloomColor.copy(alpha = (0.36f + 0.12f * elevation) * edgeVisibility),
+                            0.40f to sunGlowColor.copy(alpha = 0.18f * edgeVisibility),
+                            1.0f to Color.Transparent
+                        ),
+                        center = sunCenter,
+                        radius = skyBloomRadius
+                    ),
+                    radius = skyBloomRadius,
+                    center = sunCenter
+                )
+
+                val rayCount = 10
+                val innerRay = sunRadius * 1.4f
+                val outerRay = sunRadius * (3.8f + 1.2f * elevation) * pulse
+                val rotationOffsetDeg = progress * 45.0
+                for (i in 0 until rayCount) {
+                    val angleRad = (rotationOffsetDeg + i * (360.0 / rayCount)) * (PI / 180.0)
+                    val start = Offset(
+                        x = sunCenter.x + (innerRay * cos(angleRad)).toFloat(),
+                        y = sunCenter.y + (innerRay * sin(angleRad)).toFloat()
+                    )
+                    val end = Offset(
+                        x = sunCenter.x + (outerRay * cos(angleRad)).toFloat(),
+                        y = sunCenter.y + (outerRay * sin(angleRad)).toFloat()
+                    )
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                SolarGold.copy(alpha = 0.30f * edgeVisibility * (0.45f + 0.55f * elevation)),
+                                Color.Transparent
+                            ),
+                            start = start,
+                            end = end
+                        ),
+                        start = start,
+                        end = end,
+                        strokeWidth = rayStroke,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                val coronaRadius = sunRadius * 3.4f * pulse
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to SolarGold.copy(alpha = 0.56f * edgeVisibility),
+                            0.45f to limbColor.copy(alpha = 0.24f * edgeVisibility),
+                            1.0f to Color.Transparent
+                        ),
+                        center = sunCenter,
+                        radius = coronaRadius
+                    ),
+                    radius = coronaRadius,
+                    center = sunCenter
+                )
+
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.00f to SolarCoreWhite.copy(alpha = 0.96f * edgeVisibility),
+                            0.38f to SolarGold.copy(alpha = 0.88f * edgeVisibility),
+                            0.72f to limbColor.copy(alpha = 0.55f * edgeVisibility),
+                            1.00f to Color.Transparent
+                        ),
+                        center = sunCenter,
+                        radius = sunRadius * 1.28f
+                    ),
+                    radius = sunRadius * 1.28f,
+                    center = sunCenter
+                )
+
+                drawPath(path = backHill, color = backHillColor)
+                drawPath(path = frontHill, color = frontHillColor)
+            }
+        }
+    )
+}
+
+@Composable
 private fun NextWakeHeroCard(
     nextAlarm: NextAlarmSummary?,
     formattedTime: String
@@ -540,31 +709,11 @@ private fun NextWakeHeroCard(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    val solarTransition = rememberInfiniteTransition(label = "celestialSolarCycle")
-    val solarProgress by solarTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "solarArcProgress"
-    )
-    val coronaPulse by solarTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "coronaPulse"
-    )
-
     LiquidGlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("next_alarm_hero_card"),
-        shape = RoundedCornerShape(28.dp),
+        shape = GlassHeroShape,
         tintColor = skyHorizonColor,
         accentBorderColor = sunGlowColor,
         highlighted = nextAlarm != null,
@@ -583,141 +732,10 @@ private fun NextWakeHeroCard(
                 )
         ) {
             if (nextAlarm != null) {
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    // Sol realista nascendo na direita (t = 0), atravessando o céu e se pondo na esquerda (t = 1)
-                    val elevation = sin(solarProgress * PI).toFloat().coerceIn(0f, 1f)
-                    val edgeVisibility = when {
-                        solarProgress < 0.06f -> (solarProgress / 0.06f).coerceIn(0f, 1f)
-                        solarProgress > 0.94f -> ((1f - solarProgress) / 0.06f).coerceIn(0f, 1f)
-                        else -> 1f
-                    }
-
-                    val sunX = size.width * (0.93f - 0.86f * solarProgress)
-                    val horizonBaseY = size.height * 0.84f
-                    val peakY = size.height * 0.25f
-                    val sunY = horizonBaseY + (peakY - horizonBaseY) * elevation
-                    val sunCenter = Offset(sunX, sunY)
-
-                    // Temperatura de cor realista: vermelho/âmbar no nascer e pôr do sol, dourado branco no alto
-                    val limbColor = lerp(SolarCrimsonDusk, SolarAmber, elevation)
-                    val bloomColor = lerp(SolarAmber, SolarWarmBloom, elevation)
-
-                    // 1. Iluminação atmosférica ampla do céu seguindo o movimento do sol
-                    val skyBloomRadius = size.width * (0.68f + 0.22f * elevation)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.0f to bloomColor.copy(alpha = (0.36f + 0.12f * elevation) * edgeVisibility),
-                                0.40f to sunGlowColor.copy(alpha = 0.18f * edgeVisibility),
-                                1.0f to Color.Transparent
-                            ),
-                            center = sunCenter,
-                            radius = skyBloomRadius
-                        ),
-                        radius = skyBloomRadius,
-                        center = sunCenter
-                    )
-
-                    // 2. Raios volumétricos suaves acompanhando o sol
-                    val sunRadius = 11.5.dp.toPx()
-                    val rayCount = 10
-                    val innerRay = sunRadius * 1.4f
-                    val outerRay = sunRadius * (3.8f + 1.2f * elevation) * coronaPulse
-                    val rotationOffsetDeg = solarProgress * 45.0
-                    for (i in 0 until rayCount) {
-                        val angleRad = (rotationOffsetDeg + i * (360.0 / rayCount)) * (PI / 180.0)
-                        val start = Offset(
-                            x = sunCenter.x + (innerRay * cos(angleRad)).toFloat(),
-                            y = sunCenter.y + (innerRay * sin(angleRad)).toFloat()
-                        )
-                        val end = Offset(
-                            x = sunCenter.x + (outerRay * cos(angleRad)).toFloat(),
-                            y = sunCenter.y + (outerRay * sin(angleRad)).toFloat()
-                        )
-                        drawLine(
-                            brush = Brush.linearGradient(
-                                colors = listOf(
-                                    SolarGold.copy(alpha = 0.30f * edgeVisibility * (0.45f + 0.55f * elevation)),
-                                    Color.Transparent
-                                ),
-                                start = start,
-                                end = end
-                            ),
-                            start = start,
-                            end = end,
-                            strokeWidth = 2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-
-                    // 3. Corona solar externa luminosa
-                    val coronaRadius = sunRadius * 3.4f * coronaPulse
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.0f to SolarGold.copy(alpha = 0.56f * edgeVisibility),
-                                0.45f to limbColor.copy(alpha = 0.24f * edgeVisibility),
-                                1.0f to Color.Transparent
-                            ),
-                            center = sunCenter,
-                            radius = coronaRadius
-                        ),
-                        radius = coronaRadius,
-                        center = sunCenter
-                    )
-
-                    // 4. Disco solar realista (núcleo incandescente + fotosfera dourada + borda suave)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.00f to SolarCoreWhite.copy(alpha = 0.96f * edgeVisibility),
-                                0.38f to SolarGold.copy(alpha = 0.88f * edgeVisibility),
-                                0.72f to limbColor.copy(alpha = 0.55f * edgeVisibility),
-                                1.00f to Color.Transparent
-                            ),
-                            center = sunCenter,
-                            radius = sunRadius * 1.28f
-                        ),
-                        radius = sunRadius * 1.28f,
-                        center = sunCenter
-                    )
-
-                    // 5. Colinas do horizonte que cobrem o sol ao nascer na direita e ao se pôr na esquerda
-                    val backHill = Path().apply {
-                        moveTo(0f, size.height * 0.82f)
-                        quadraticTo(
-                            size.width * 0.35f,
-                            size.height * 0.68f,
-                            size.width * 0.72f,
-                            size.height * 0.84f
-                        )
-                        quadraticTo(
-                            size.width * 0.88f,
-                            size.height * 0.90f,
-                            size.width,
-                            size.height * 0.76f
-                        )
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
-                        close()
-                    }
-
-                    val frontHill = Path().apply {
-                        moveTo(0f, size.height * 0.92f)
-                        quadraticTo(
-                            size.width * 0.45f,
-                            size.height * 0.78f,
-                            size.width,
-                            size.height * 0.90f
-                        )
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
-                        close()
-                    }
-
-                    drawPath(path = backHill, color = sunGlowColor.copy(alpha = 0.18f))
-                    drawPath(path = frontHill, color = sunGlowColor.copy(alpha = 0.30f))
-                }
+                CelestialSolarCanvas(
+                    modifier = Modifier.matchParentSize(),
+                    sunGlowColor = sunGlowColor
+                )
             }
 
             Column(
@@ -795,7 +813,7 @@ private fun WakeAlarmControlCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("wake_alarm_card_7h"),
-        shape = RoundedCornerShape(24.dp),
+        shape = GlassCardShape,
         highlighted = config.enabled,
         elevation = if (config.enabled) 6.dp else 2.dp
     ) {
@@ -810,7 +828,7 @@ private fun WakeAlarmControlCard(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
-                        shape = RoundedCornerShape(50),
+                        shape = GlassPillShape,
                         color = if (config.enabled) {
                             MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
                         } else {
@@ -834,7 +852,7 @@ private fun WakeAlarmControlCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(50),
+                        shape = GlassPillShape,
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                     ) {
                         Text(
@@ -886,7 +904,7 @@ private fun WakeAlarmControlCard(
                         .weight(1f)
                         .height(48.dp)
                         .testTag("edit_button_7h"),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = GlassNestedShape
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
@@ -907,7 +925,7 @@ private fun WakeAlarmControlCard(
                         .weight(1f)
                         .height(48.dp)
                         .testTag("test_button_7h"),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = GlassNestedShape,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -942,7 +960,7 @@ private fun AlarmPreferencesCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("alarm_preferences_card"),
-        shape = RoundedCornerShape(24.dp),
+        shape = GlassCardShape,
         elevation = 4.dp
     ) {
         Column(
@@ -1014,7 +1032,7 @@ private fun AlarmPreferencesCard(
                             selected = config.snoozeMinutes == minutes,
                             onClick = { onSnoozeChange(minutes) },
                             label = { Text("$minutes min") },
-                            shape = RoundedCornerShape(50),
+                            shape = GlassPillShape,
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
                             ),
@@ -1070,7 +1088,7 @@ private fun SystemReliabilityCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("system_reliability_card"),
-        shape = RoundedCornerShape(24.dp),
+        shape = GlassCardShape,
         elevation = 4.dp
     ) {
         Column(
@@ -1197,7 +1215,7 @@ private fun QuickActionsCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("quick_actions_card"),
-        shape = RoundedCornerShape(24.dp),
+        shape = GlassCardShape,
         elevation = 4.dp
     ) {
         Column(
@@ -1205,7 +1223,7 @@ private fun QuickActionsCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             LiquidGlassPill(
-                shape = RoundedCornerShape(18.dp),
+                shape = GlassNestedShape,
                 tintColor = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1249,7 +1267,7 @@ private fun QuickActionsCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
                     ) {
                         Text(
@@ -1284,7 +1302,7 @@ private fun WakeTimePickerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         LiquidGlassCard(
-            shape = RoundedCornerShape(28.dp),
+            shape = GlassDialogShape,
             highlighted = true,
             elevation = 10.dp
         ) {
@@ -1331,7 +1349,7 @@ private fun WakeTimePickerDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { onConfirm(timePickerState.hour, timePickerState.minute) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = GlassNestedShape,
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("confirm_time_button")
@@ -1356,7 +1374,7 @@ private fun EditWakeAlarmDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         LiquidGlassCard(
-            shape = RoundedCornerShape(28.dp),
+            shape = GlassDialogShape,
             highlighted = true,
             elevation = 10.dp
         ) {
@@ -1377,7 +1395,7 @@ private fun EditWakeAlarmDialog(
                     onValueChange = { title = it },
                     label = { Text("Título ao acordar") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = GlassNestedShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("edit_title_input")
@@ -1389,7 +1407,7 @@ private fun EditWakeAlarmDialog(
                     label = { Text("Mensagem motivacional") },
                     minLines = 2,
                     maxLines = 4,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = GlassNestedShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("edit_message_input")
@@ -1409,7 +1427,7 @@ private fun EditWakeAlarmDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { onSave(title, message) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = GlassNestedShape,
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("save_alarm_button")
@@ -1495,7 +1513,7 @@ private fun BottomSettingsBar(onOpenSettings: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         LiquidGlassPill(
-            shape = RoundedCornerShape(28.dp),
+            shape = GlassPillShape,
             tintColor = MaterialTheme.colorScheme.secondaryContainer,
             modifier = Modifier
                 .widthIn(max = 860.dp)
@@ -1615,7 +1633,7 @@ private fun SettingsBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("settings_more_options_card"),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = GlassCardShape,
                     elevation = 4.dp
                 ) {
                     Column(
@@ -1985,7 +2003,7 @@ private fun EditGithubRepoDialog(
                     onValueChange = { repoText = it },
                     label = { Text("usuario/repositorio") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = GlassNestedShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("github_repo_input")
@@ -2005,7 +2023,7 @@ private fun EditGithubRepoDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { onSave(repoText) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = GlassNestedShape,
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("save_github_repo_button")
@@ -2027,7 +2045,7 @@ private fun ThemeSelectionCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("settings_themes_card"),
-        shape = RoundedCornerShape(24.dp),
+        shape = GlassCardShape,
         elevation = 4.dp
     ) {
         Column(
@@ -2112,7 +2130,7 @@ private fun ThemeOptionTile(
         modifier = modifier
             .defaultMinSize(minHeight = 96.dp)
             .testTag("theme_option_${style.key}"),
-        shape = RoundedCornerShape(18.dp),
+        shape = GlassNestedShape,
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         } else {
@@ -2174,7 +2192,7 @@ private fun SettingsActionRow(
     onClick: () -> Unit
 ) {
     LiquidGlassPill(
-        shape = RoundedCornerShape(16.dp),
+        shape = GlassNestedShape,
         tintColor = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
