@@ -1755,7 +1755,7 @@ private fun AppUpdaterCard(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "Atualizações do app",
+            text = "Atualizações do Aplicativo",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold,
@@ -1929,30 +1929,6 @@ private fun AppUpdaterCard(
                         )
                     }
                 }
-            }
-        }
-
-        // Secondary text to configure repo if desired
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (githubRepo.isBlank()) "Repositório não configurado" else "Repo: $githubRepo",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(
-                onClick = { showRepoDialog = true },
-                modifier = Modifier.height(36.dp)
-            ) {
-                Text(
-                    text = "Configurar repositório",
-                    style = MaterialTheme.typography.labelSmall
-                )
             }
         }
     }
