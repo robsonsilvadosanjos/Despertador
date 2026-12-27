@@ -67,7 +67,7 @@ object ReminderScheduler {
             context = context,
             requestCode = SLEEP_REQUEST_CODE,
             title = config.sleepMessage,
-            message = "Descanse bem para acordar renovado!",
+            message = config.sleepSubtitle,
             isSnooze = false,
             isTest = false,
             alarmKind = KIND_SLEEP
@@ -117,7 +117,7 @@ object ReminderScheduler {
             context = context,
             requestCode = SLEEP_REQUEST_CODE,
             title = config.sleepMessage,
-            message = "Descanse bem para acordar renovado!",
+            message = config.sleepSubtitle,
             isSnooze = false,
             isTest = false,
             alarmKind = KIND_SLEEP

@@ -28,6 +28,33 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Resolve app version and release tag
+        id: version
+        run: |
+          BASE_CODE=$(sed -nE 's/.*baseVersionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)
+          BASE_NAME=$(sed -nE 's/.*baseVersionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)
+          BASE_CODE="${BASE_CODE:-1}"
+          BASE_NAME="${BASE_NAME:-1.0}"
+          RUN_NUMBER="${{ github.run_number }}"
+          VERSION_CODE=$((BASE_CODE + RUN_NUMBER))
+
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF#refs/tags/}"
+            VERSION_NAME="${TAG_NAME#v}"
+          else
+            VERSION_NAME="${BASE_NAME}.${RUN_NUMBER}"
+            TAG_NAME="v${VERSION_NAME}"
+          fi
+
+          SAFE_TAG=$(printf '%s' "$TAG_NAME" | tr -c 'a-zA-Z0-9._-' '-')
+          APK_NAME="Despertador-7h-${SAFE_TAG}.apk"
+
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: $VERSION_NAME (code $VERSION_CODE), tag: $TAG_NAME, apk: $APK_NAME"
+
       - name: Ensure debug keystore and gradlew permissions
         run: |
           chmod +x gradlew
@@ -40,34 +67,36 @@ jobs:
           fi
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: ./gradlew assembleDebug --no-daemon -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME"
 
       - name: Prepare APK filename
+        env:
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
         run: |
           APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           echo "Found APK: $APK_FILE"
-          cp "$APK_FILE" Despertador-7h-v1.0.apk
+          cp "$APK_FILE" "$APK_NAME"
 
       - name: Upload Actions Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Despertador-7h-APK
-          path: Despertador-7h-v1.0.apk
+          path: ${{ steps.version.outputs.apk_name }}
 
       - name: Publish APK to GitHub Releases
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.version.outputs.tag_name }}
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
         run: |
-          TAG_NAME="v1.0"
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG_NAME="${GITHUB_REF#refs/tags/}"
-          fi
-
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" Despertador-7h-v1.0.apk --clobber
+            gh release upload "$TAG_NAME" "$APK_NAME" --clobber
           else
-            gh release create "$TAG_NAME" Despertador-7h-v1.0.apk \
+            gh release create "$TAG_NAME" "$APK_NAME" \
               --title "Despertador 7h ($TAG_NAME)" \
-              --notes "APK Android compilado automaticamente via GitHub Actions. Baixe o arquivo Despertador-7h-v1.0.apk abaixo para instalar no seu aparelho."
+              --notes "APK Android compilado automaticamente via GitHub Actions. Baixe o arquivo $APK_NAME abaixo para instalar no seu aparelho."
           fi

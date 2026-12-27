@@ -35,7 +35,8 @@ data class WakeAlarmConfig(
     val sleepEnabled: Boolean = true,
     val sleepHour: Int = 22,
     val sleepMinute: Int = 0,
-    val sleepMessage: String = "É hora de dormir."
+    val sleepMessage: String = "É hora de dormir.",
+    val sleepSubtitle: String = "Descanse bem para acordar renovado!"
 )
 
 object ReminderPreferences {
@@ -56,12 +57,14 @@ object ReminderPreferences {
     private const val KEY_SLEEP_HOUR = "sleep_alarm_hour"
     private const val KEY_SLEEP_MINUTE = "sleep_alarm_minute"
     private const val KEY_SLEEP_MESSAGE = "sleep_alarm_message"
+    private const val KEY_SLEEP_SUBTITLE = "sleep_alarm_subtitle"
 
     const val DEFAULT_WAKE_HOUR = 7
     const val DEFAULT_WAKE_MINUTE = 0
     const val DEFAULT_SLEEP_HOUR = 22
     const val DEFAULT_SLEEP_MINUTE = 0
     const val DEFAULT_SLEEP_MESSAGE = "É hora de dormir."
+    const val DEFAULT_SLEEP_SUBTITLE = "Descanse bem para acordar renovado!"
     const val DEFAULT_TITLE = "Bom dia! Hora de acordar"
     const val DEFAULT_MESSAGE = "Hora de despertar! Um ótimo dia começa agora!"
 
@@ -114,7 +117,8 @@ object ReminderPreferences {
             sleepEnabled = prefs.getBoolean(KEY_SLEEP_ENABLED, true),
             sleepHour = prefs.getInt(KEY_SLEEP_HOUR, DEFAULT_SLEEP_HOUR).coerceIn(0, 23),
             sleepMinute = prefs.getInt(KEY_SLEEP_MINUTE, DEFAULT_SLEEP_MINUTE).coerceIn(0, 59),
-            sleepMessage = prefs.getString(KEY_SLEEP_MESSAGE, DEFAULT_SLEEP_MESSAGE) ?: DEFAULT_SLEEP_MESSAGE
+            sleepMessage = prefs.getString(KEY_SLEEP_MESSAGE, DEFAULT_SLEEP_MESSAGE) ?: DEFAULT_SLEEP_MESSAGE,
+            sleepSubtitle = prefs.getString(KEY_SLEEP_SUBTITLE, DEFAULT_SLEEP_SUBTITLE) ?: DEFAULT_SLEEP_SUBTITLE
         )
     }
 
@@ -204,6 +208,15 @@ object ReminderPreferences {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putInt(KEY_SLEEP_HOUR, hour.coerceIn(0, 23))
             putInt(KEY_SLEEP_MINUTE, minute.coerceIn(0, 59))
+        }
+    }
+
+    fun saveSleepContent(context: Context, message: String, subtitle: String) {
+        val cleanMessage = message.trim().ifEmpty { DEFAULT_SLEEP_MESSAGE }
+        val cleanSubtitle = subtitle.trim().ifEmpty { DEFAULT_SLEEP_SUBTITLE }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_SLEEP_MESSAGE, cleanMessage)
+            putString(KEY_SLEEP_SUBTITLE, cleanSubtitle)
         }
     }
 }

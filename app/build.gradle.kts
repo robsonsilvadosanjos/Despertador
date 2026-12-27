@@ -16,8 +16,10 @@ android {
     applicationId = "com.aistudio.reminders.lkmqzn"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    val baseVersionCode = 2
+    val baseVersionName = "1.1"
+    versionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: baseVersionCode
+    versionName = providers.gradleProperty("appVersionName").orNull?.takeIf { it.isNotBlank() } ?: baseVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

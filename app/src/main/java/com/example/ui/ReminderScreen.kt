@@ -59,7 +59,6 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.NotificationsPaused
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -158,6 +157,12 @@ import com.example.ui.theme.GlassPillShape
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LiquidGlassCard
 import com.example.ui.theme.LiquidGlassPill
+import com.example.ui.theme.LunarAccentBorder
+import com.example.ui.theme.LunarMoonCore
+import com.example.ui.theme.LunarSkyMid
+import com.example.ui.theme.LunarSkyTop
+import com.example.ui.theme.LunarTextPrimary
+import com.example.ui.theme.LunarTextSecondary
 import com.example.ui.theme.OceanDarkPrimary
 import com.example.ui.theme.OceanDarkSecondary
 import com.example.ui.theme.OceanLightPrimary
@@ -192,6 +197,7 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
     var hasInstallPermission by remember { mutableStateOf(canInstallPackages(context)) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showEditDialog by remember { mutableStateOf(false) }
+    var showEditSleepDialog by remember { mutableStateOf(false) }
     var showTimePickerDialog by remember { mutableStateOf(false) }
     var showSleepTimePickerDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
@@ -346,6 +352,17 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
             putExtra("TITLE", config.title)
             putExtra("MESSAGE", config.message)
             putExtra("IS_TEST", true)
+            putExtra("ALARM_KIND", ReminderScheduler.KIND_WAKE)
+        }
+        context.sendBroadcast(testIntent)
+    }
+
+    fun triggerTestSleepAlarm() {
+        val testIntent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra("TITLE", config.sleepMessage)
+            putExtra("MESSAGE", config.sleepSubtitle)
+            putExtra("IS_TEST", true)
+            putExtra("ALARM_KIND", ReminderScheduler.KIND_SLEEP)
         }
         context.sendBroadcast(testIntent)
     }
@@ -389,7 +406,9 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                         ) {
                             NextWakeHeroCard(
                                 nextAlarm = nextAlarm,
-                                formattedTime = formattedTime
+                                formattedTime = formattedTime,
+                                enabled = config.enabled,
+                                onToggle = ::toggleAlarm
                             )
                         }
                     }
@@ -419,6 +438,22 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                             onTest = ::triggerTestAlarm,
                             onPreviewSpeech = {
                                 speakPreview(config.title, config.message)
+                            }
+                        )
+                    }
+
+                    item {
+                        SleepAlarmControlCard(
+                            config = config,
+                            onToggle = ::toggleSleepAlarm,
+                            onEdit = { showEditSleepDialog = true },
+                            onTest = ::triggerTestSleepAlarm,
+                            onPreviewSpeech = {
+                                speakPreview(
+                                    config.sleepMessage,
+                                    config.sleepSubtitle,
+                                    useCustomIfSet = false
+                                )
                             }
                         )
                     }
@@ -498,6 +533,33 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                 showEditDialog = false
                 nowMillis = System.currentTimeMillis()
                 showMessage("Mensagem do despertador atualizada!")
+            }
+        )
+    }
+
+    if (showEditSleepDialog) {
+        val formattedSleepTime = remember(config.sleepHour, config.sleepMinute) {
+            formatAlarmTime(config.sleepHour, config.sleepMinute)
+        }
+        EditWakeAlarmDialog(
+            initialTitle = config.sleepMessage,
+            initialMessage = config.sleepSubtitle,
+            dialogTitle = "Personalizar Hora de Dormir $formattedSleepTime",
+            titleLabel = "Frase da noite",
+            messageLabel = "Mensagem de descanso",
+            onDismiss = { showEditSleepDialog = false },
+            onPreviewSpeech = { newTitle, newMessage ->
+                speakPreview(newTitle, newMessage, useCustomIfSet = false)
+            },
+            onSave = { newTitle, newMessage ->
+                ReminderPreferences.saveSleepContent(context, newTitle, newMessage)
+                if (config.sleepEnabled) {
+                    ReminderScheduler.scheduleDailySleepAlarm(context)
+                }
+                config = ReminderPreferences.getConfig(context)
+                showEditSleepDialog = false
+                nowMillis = System.currentTimeMillis()
+                showMessage("Mensagem da hora de dormir atualizada!")
             }
         )
     }
@@ -845,7 +907,9 @@ private fun CelestialSolarCanvas(
 @Composable
 private fun NextWakeHeroCard(
     nextAlarm: NextAlarmSummary?,
-    formattedTime: String
+    formattedTime: String,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit
 ) {
     val skyTopColor = if (nextAlarm != null) {
         MaterialTheme.colorScheme.secondaryContainer
@@ -902,58 +966,57 @@ private fun NextWakeHeroCard(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 172.dp)
                     .padding(24.dp),
-                verticalArrangement = if (nextAlarm != null) Arrangement.Bottom else Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = onToggle,
+                        modifier = Modifier.testTag("wake_hero_switch"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
                 if (nextAlarm != null) {
                     val countdownText = buildCountdownText(nextAlarm.remainingHours, nextAlarm.remainingMinutes)
 
-                    Text(
-                        text = formatAlarmTime(nextAlarm.hour, nextAlarm.minute),
-                        style = MaterialTheme.typography.displayMedium,
-                        color = contentColor
-                    )
+                    Column {
+                        Text(
+                            text = formatAlarmTime(nextAlarm.hour, nextAlarm.minute),
+                            style = MaterialTheme.typography.displayMedium,
+                            color = contentColor
+                        )
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
-                    Text(
-                        text = "Todos os dias • $countdownText",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = contentColor.copy(alpha = 0.92f)
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LiquidGlassPill(
-                            shape = CircleShape,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.NotificationsPaused,
-                                    contentDescription = null,
-                                    tint = contentColor,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "Todos os dias • $countdownText",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = contentColor.copy(alpha = 0.92f)
+                        )
                     }
-
-                    Text(
-                        text = "Despertador desativado",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = contentColor
-                    )
-                    Text(
-                        text = "Ative o cartão abaixo para acordar todos os dias às $formattedTime.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = contentColor.copy(alpha = 0.85f)
-                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Despertador desativado",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = contentColor
+                        )
+                        Text(
+                            text = "Ative o botão acima para acordar todos os dias às $formattedTime.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = contentColor.copy(alpha = 0.85f)
+                        )
+                    }
                 }
             }
         }
@@ -1118,6 +1181,188 @@ private fun WakeAlarmControlCard(
                             imageVector = Icons.Rounded.RecordVoiceOver,
                             contentDescription = stringResource(R.string.listen_preview_label),
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepAlarmControlCard(
+    config: WakeAlarmConfig,
+    onToggle: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onTest: () -> Unit,
+    onPreviewSpeech: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeGreenBg = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.90f)
+    val activeGreenText = MaterialTheme.colorScheme.onTertiaryContainer
+    val inactivePillBg = LunarSkyTop.copy(alpha = 0.70f)
+
+    LiquidGlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("sleep_alarm_control_card"),
+        shape = GlassCardShape,
+        tintColor = LunarSkyMid,
+        accentBorderColor = if (config.sleepEnabled) LunarAccentBorder else LunarTextSecondary.copy(alpha = 0.35f),
+        highlighted = config.sleepEnabled,
+        elevation = if (config.sleepEnabled) 6.dp else 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            LunarSkyTop.copy(alpha = if (config.sleepEnabled) 0.55f else 0.38f),
+                            LunarSkyMid.copy(alpha = if (config.sleepEnabled) 0.65f else 0.45f)
+                        )
+                    )
+                )
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        shape = GlassPillShape,
+                        color = if (config.sleepEnabled) activeGreenBg else inactivePillBg
+                    ) {
+                        Text(
+                            text = if (config.sleepEnabled) {
+                                stringResource(R.string.status_active)
+                            } else {
+                                stringResource(R.string.status_paused)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (config.sleepEnabled) activeGreenText else LunarTextSecondary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    Surface(
+                        shape = GlassPillShape,
+                        color = LunarAccentBorder.copy(alpha = 0.22f)
+                    ) {
+                        Text(
+                            text = "Todos os dias",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LunarMoonCore,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Switch(
+                    checked = config.sleepEnabled,
+                    onCheckedChange = onToggle,
+                    modifier = Modifier.testTag("switch_sleep_control"),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = LunarMoonCore,
+                        checkedTrackColor = LunarAccentBorder.copy(alpha = 0.75f),
+                        uncheckedThumbColor = LunarTextSecondary,
+                        uncheckedTrackColor = LunarSkyTop.copy(alpha = 0.6f)
+                    )
+                )
+            }
+
+            HorizontalDivider(color = LunarAccentBorder.copy(alpha = 0.24f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = config.sleepMessage,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LunarTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = config.sleepSubtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LunarTextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = onEdit,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("edit_button_sleep"),
+                    shape = GlassNestedShape,
+                    border = BorderStroke(1.dp, LunarAccentBorder.copy(alpha = 0.42f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = LunarTextPrimary
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.edit_label),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = onTest,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("test_button_sleep"),
+                    shape = GlassNestedShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = LunarAccentBorder.copy(alpha = 0.30f),
+                        contentColor = LunarMoonCore
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bedtime,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.test_alarm_label),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    onClick = onPreviewSpeech,
+                    shape = GlassNestedShape,
+                    color = LunarSkyTop.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, LunarAccentBorder.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("preview_voice_button_sleep")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.RecordVoiceOver,
+                            contentDescription = stringResource(R.string.listen_preview_label),
+                            tint = LunarMoonCore,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1755,14 +2000,19 @@ private fun WakeTimePickerDialog(
 
 @Composable
 private fun EditWakeAlarmDialog(
-    config: WakeAlarmConfig,
-    formattedTime: String,
+    config: WakeAlarmConfig? = null,
+    formattedTime: String = "",
+    initialTitle: String = config?.title.orEmpty(),
+    initialMessage: String = config?.message.orEmpty(),
+    dialogTitle: String = "Personalizar Despertador $formattedTime",
+    titleLabel: String = "Título ao acordar",
+    messageLabel: String = "Mensagem motivacional",
     onDismiss: () -> Unit,
     onPreviewSpeech: (String, String) -> Unit,
     onSave: (String, String) -> Unit
 ) {
-    var title by remember(config) { mutableStateOf(config.title) }
-    var message by remember(config) { mutableStateOf(config.message) }
+    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
+    var message by remember(initialMessage) { mutableStateOf(initialMessage) }
 
     Dialog(onDismissRequest = onDismiss) {
         LiquidGlassCard(
@@ -1777,7 +2027,7 @@ private fun EditWakeAlarmDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Personalizar Despertador $formattedTime",
+                    text = dialogTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1785,7 +2035,7 @@ private fun EditWakeAlarmDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Título ao acordar") },
+                    label = { Text(titleLabel) },
                     singleLine = true,
                     shape = GlassNestedShape,
                     modifier = Modifier
@@ -1796,7 +2046,7 @@ private fun EditWakeAlarmDialog(
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it },
-                    label = { Text("Mensagem motivacional") },
+                    label = { Text(messageLabel) },
                     minLines = 2,
                     maxLines = 4,
                     shape = GlassNestedShape,

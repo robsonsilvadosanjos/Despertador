@@ -15,16 +15,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.BedtimeOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -44,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.example.NextAlarmSummary
 import com.example.ui.theme.GlassHeroShape
 import com.example.ui.theme.LiquidGlassCard
-import com.example.ui.theme.LiquidGlassPill
 import com.example.ui.theme.LunarAccentBorder
 import com.example.ui.theme.LunarBackHill
 import com.example.ui.theme.LunarCrater
@@ -92,8 +84,8 @@ private fun CelestialLunarCanvas(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
+            animation = tween(durationMillis = 12_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
         label = "moonArcProgress"
     )
@@ -162,22 +154,28 @@ private fun CelestialLunarCanvas(
                     )
                 }
 
-                // Moon arc gliding smoothly from side to side
+                // Moon arc rising from behind the mountain and setting behind it (matches the sun)
                 val progress = moonProgress
                 val elevation = sin(progress * PI).toFloat().coerceIn(0f, 1f)
-                val moonX = size.width * (0.12f + 0.76f * progress)
-                val baseY = size.height * 0.56f
-                val peakY = size.height * 0.24f
-                val moonY = baseY + (peakY - baseY) * elevation
+                val edgeVisibility = when {
+                    progress < 0.06f -> (progress / 0.06f).coerceIn(0f, 1f)
+                    progress > 0.94f -> ((1f - progress) / 0.06f).coerceIn(0f, 1f)
+                    else -> 1f
+                }
+
+                val moonX = size.width * (0.93f - 0.86f * progress)
+                val horizonBaseY = size.height * 0.88f
+                val peakY = size.height * 0.25f
+                val moonY = horizonBaseY + (peakY - horizonBaseY) * elevation
                 val moonCenter = Offset(moonX, moonY)
 
                 // Wide soft moonlight atmosphere
-                val haloRadius = moonRadius * 4.2f
+                val haloRadius = moonRadius * (3.6f + 0.8f * elevation)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colorStops = arrayOf(
-                            0.0f to LunarMoonHalo.copy(alpha = 0.34f),
-                            0.42f to LunarMoonHalo.copy(alpha = 0.14f),
+                            0.0f to LunarMoonHalo.copy(alpha = (0.32f + 0.10f * elevation) * edgeVisibility),
+                            0.42f to LunarMoonHalo.copy(alpha = 0.14f * edgeVisibility),
                             1.0f to Color.Transparent
                         ),
                         center = moonCenter,
@@ -190,7 +188,10 @@ private fun CelestialLunarCanvas(
                 // Moon disc with luminous gradient
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(LunarMoonCore, LunarMoonShade),
+                        colors = listOf(
+                            LunarMoonCore.copy(alpha = edgeVisibility),
+                            LunarMoonShade.copy(alpha = edgeVisibility)
+                        ),
                         center = Offset(
                             moonCenter.x - moonRadius * 0.28f,
                             moonCenter.y - moonRadius * 0.28f
@@ -203,24 +204,24 @@ private fun CelestialLunarCanvas(
 
                 // Subtle craters
                 drawCircle(
-                    color = LunarCrater.copy(alpha = 0.45f),
+                    color = LunarCrater.copy(alpha = 0.45f * edgeVisibility),
                     radius = moonRadius * 0.19f,
                     center = Offset(moonCenter.x - moonRadius * 0.26f, moonCenter.y - moonRadius * 0.12f)
                 )
                 drawCircle(
-                    color = LunarCrater.copy(alpha = 0.35f),
+                    color = LunarCrater.copy(alpha = 0.35f * edgeVisibility),
                     radius = moonRadius * 0.13f,
                     center = Offset(moonCenter.x + moonRadius * 0.24f, moonCenter.y + moonRadius * 0.22f)
                 )
                 drawCircle(
-                    color = LunarCrater.copy(alpha = 0.30f),
+                    color = LunarCrater.copy(alpha = 0.30f * edgeVisibility),
                     radius = moonRadius * 0.09f,
                     center = Offset(moonCenter.x + moonRadius * 0.16f, moonCenter.y - moonRadius * 0.32f)
                 )
 
-                // Nocturnal rolling hills silhouette
-                drawPath(path = backHill, color = LunarBackHill.copy(alpha = 0.72f))
-                drawPath(path = frontHill, color = LunarFrontHill.copy(alpha = 0.86f))
+                // Nocturnal rolling hills silhouette drawn over the moon so it rises and sets behind them
+                drawPath(path = backHill, color = LunarBackHill.copy(alpha = 0.92f))
+                drawPath(path = frontHill, color = LunarFrontHill)
             }
         }
     )
@@ -285,27 +286,9 @@ fun NightSleepHeroCard(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    LiquidGlassPill(
-                        shape = CircleShape,
-                        tintColor = LunarSkyHorizon,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (sleepEnabled) Icons.Rounded.Bedtime else Icons.Rounded.BedtimeOff,
-                                contentDescription = null,
-                                tint = if (sleepEnabled) LunarMoonCore else LunarTextSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
                     Switch(
                         checked = sleepEnabled,
                         onCheckedChange = onToggleSleep,
