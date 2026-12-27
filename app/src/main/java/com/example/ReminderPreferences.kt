@@ -10,11 +10,21 @@ enum class AppThemeStyle(val key: String, val label: String) {
     POR_DO_SOL("por_do_sol", "Pôr do Sol"),
     OCEANO("oceano", "Oceano"),
     FLORESTA("floresta", "Floresta"),
-    INVERNO("inverno", "Inverno");
+    INVERNO("inverno", "Inverno"),
+    CRISTAL("cristal", "Cristal"),
+    LAVA("lava", "Lava"),
+    AURORA("aurora", "Aurora"),
+    OURO("ouro", "Ouro"),
+    LAVANDA("lavanda", "Lavanda"),
+    CEU_NOTURNO("ceu_noturno", "Céu Noturno"),
+    ESMERALDA("esmeralda", "Esmeralda"),
+    SAKURA("sakura", "Sakura");
 
     companion object {
+        private val byKey = entries.associateBy { it.key }
+
         fun fromKey(key: String?): AppThemeStyle {
-            return entries.firstOrNull { it.key == key } ?: POR_DO_SOL
+            return byKey[key] ?: POR_DO_SOL
         }
     }
 }
@@ -35,8 +45,8 @@ data class WakeAlarmConfig(
     val sleepEnabled: Boolean = true,
     val sleepHour: Int = 22,
     val sleepMinute: Int = 0,
-    val sleepMessage: String = "É hora de dormir.",
-    val sleepSubtitle: String = "Descanse bem para acordar renovado!"
+    val sleepMessage: String = ReminderPreferences.DEFAULT_SLEEP_MESSAGE,
+    val sleepSubtitle: String = ReminderPreferences.DEFAULT_SLEEP_SUBTITLE
 )
 
 object ReminderPreferences {
@@ -63,7 +73,7 @@ object ReminderPreferences {
     const val DEFAULT_WAKE_MINUTE = 0
     const val DEFAULT_SLEEP_HOUR = 22
     const val DEFAULT_SLEEP_MINUTE = 0
-    const val DEFAULT_SLEEP_MESSAGE = "É hora de dormir."
+    const val DEFAULT_SLEEP_MESSAGE = "Boa noite! Hora de dormir!"
     const val DEFAULT_SLEEP_SUBTITLE = "Descanse bem para acordar renovado!"
     const val DEFAULT_TITLE = "Bom dia! Hora de acordar!"
     const val DEFAULT_MESSAGE = "Hora de despertar! Um ótimo dia começa agora!"
@@ -117,7 +127,8 @@ object ReminderPreferences {
             sleepEnabled = prefs.getBoolean(KEY_SLEEP_ENABLED, true),
             sleepHour = prefs.getInt(KEY_SLEEP_HOUR, DEFAULT_SLEEP_HOUR).coerceIn(0, 23),
             sleepMinute = prefs.getInt(KEY_SLEEP_MINUTE, DEFAULT_SLEEP_MINUTE).coerceIn(0, 59),
-            sleepMessage = prefs.getString(KEY_SLEEP_MESSAGE, DEFAULT_SLEEP_MESSAGE) ?: DEFAULT_SLEEP_MESSAGE,
+            sleepMessage = (prefs.getString(KEY_SLEEP_MESSAGE, DEFAULT_SLEEP_MESSAGE) ?: DEFAULT_SLEEP_MESSAGE)
+                .let { if (it == "É hora de dormir.") DEFAULT_SLEEP_MESSAGE else it },
             sleepSubtitle = prefs.getString(KEY_SLEEP_SUBTITLE, DEFAULT_SLEEP_SUBTITLE) ?: DEFAULT_SLEEP_SUBTITLE
         )
     }

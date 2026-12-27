@@ -50,14 +50,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Park
@@ -67,12 +73,14 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Snooze
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Water
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -150,9 +158,33 @@ import com.example.ReminderScheduler
 import com.example.SpeechHelper
 import com.example.UpdateCheckResult
 import com.example.WakeAlarmConfig
+import com.example.ui.theme.AuroraDarkPrimary
+import com.example.ui.theme.AuroraDarkSecondary
+import com.example.ui.theme.AuroraDarkTertiary
+import com.example.ui.theme.CrystalDarkSecondary
+import com.example.ui.theme.CrystalLightPrimary
+import com.example.ui.theme.CrystalLightTertiary
 import com.example.ui.theme.DuskSecondary
+import com.example.ui.theme.EmeraldDarkPrimary
+import com.example.ui.theme.EmeraldDarkSecondary
+import com.example.ui.theme.EmeraldLightPrimary
 import com.example.ui.theme.ForestDarkPrimary
 import com.example.ui.theme.ForestLightPrimary
+import com.example.ui.theme.GoldDarkPrimary
+import com.example.ui.theme.GoldDarkSecondary
+import com.example.ui.theme.GoldLightPrimary
+import com.example.ui.theme.LavaDarkPrimary
+import com.example.ui.theme.LavaDarkSecondary
+import com.example.ui.theme.LavaLightPrimary
+import com.example.ui.theme.LavenderDarkPrimary
+import com.example.ui.theme.LavenderDarkSecondary
+import com.example.ui.theme.LavenderLightPrimary
+import com.example.ui.theme.LunarMoonHalo
+import com.example.ui.theme.MidnightDarkPrimary
+import com.example.ui.theme.MidnightLightPrimary
+import com.example.ui.theme.SakuraDarkPrimary
+import com.example.ui.theme.SakuraDarkSecondary
+import com.example.ui.theme.SakuraLightPrimary
 import com.example.ui.theme.GlassCardShape
 import com.example.ui.theme.GlassDialogShape
 import com.example.ui.theme.GlassHeroShape
@@ -207,6 +239,7 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showSchedulesSheet by remember { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
+    var showSoundsSheet by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
     val formattedTime = remember(config.wakeHour, config.wakeMinute) {
@@ -215,7 +248,7 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
     val formattedSleepTime = remember(config.sleepHour, config.sleepMinute) {
         formatAlarmTime(config.sleepHour, config.sleepMinute)
     }
-    val ringtoneTitle = remember(context) { resolveAlarmRingtoneTitle(context) }
+    var ringtoneTitle by remember(context) { mutableStateOf(resolveAlarmRingtoneTitle(context)) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -223,8 +256,14 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
         hasNotificationPermission = granted
         if (granted) {
             ReminderScheduler.scheduleAlarms(context)
+            val wakePrep = timePreposition(config.wakeHour)
+            val msg = if (config.enabled) {
+                "Permissão concedida! Alarme $wakePrep $formattedTime ativo."
+            } else {
+                "Permissão de notificações concedida!"
+            }
             scope.launch {
-                snackbarHostState.showSnackbar("Permissão concedida! Alarme das 07:00 ativo.")
+                snackbarHostState.showSnackbar(msg)
             }
         }
     }
@@ -244,6 +283,7 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                 hasExactAlarmPermission = ReminderScheduler.canScheduleExact(context)
                 hasInstallPermission = canInstallPackages(context)
                 config = ReminderPreferences.getConfig(context)
+                ringtoneTitle = resolveAlarmRingtoneTitle(context)
                 nowMillis = System.currentTimeMillis()
             }
         }
@@ -351,8 +391,9 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
         config = ReminderPreferences.getConfig(context)
         nowMillis = System.currentTimeMillis()
         val sleepTimeText = formatAlarmTime(config.sleepHour, config.sleepMinute)
+        val sleepPrep = timePreposition(config.sleepHour)
         showMessage(
-            if (enabled) "Lembrete para dormir às $sleepTimeText ativado!" else "Lembrete para dormir desativado."
+            if (enabled) "Lembrete para dormir $sleepPrep $sleepTimeText ativado!" else "Lembrete para dormir desativado."
         )
     }
 
@@ -388,20 +429,30 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                 BottomSettingsBar(
                     isSchedulesOpen = showSchedulesSheet,
                     isThemeOpen = showThemeSheet,
+                    isSoundsOpen = showSoundsSheet,
                     isSettingsOpen = showSettingsSheet,
                     onOpenSchedules = {
                         showThemeSheet = false
+                        showSoundsSheet = false
                         showSettingsSheet = false
                         showSchedulesSheet = true
                     },
                     onOpenTheme = {
                         showSchedulesSheet = false
+                        showSoundsSheet = false
                         showSettingsSheet = false
                         showThemeSheet = true
+                    },
+                    onOpenSounds = {
+                        showSchedulesSheet = false
+                        showThemeSheet = false
+                        showSettingsSheet = false
+                        showSoundsSheet = true
                     },
                     onOpenSettings = {
                         showSchedulesSheet = false
                         showThemeSheet = false
+                        showSoundsSheet = false
                         showSettingsSheet = true
                     }
                 )
@@ -422,7 +473,10 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
-                        HeaderSection(formattedTime = formattedTime)
+                        HeaderSection(
+                            formattedTime = formattedTime,
+                            wakeHour = config.wakeHour
+                        )
                     }
 
                     item {
@@ -433,8 +487,10 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                             NextWakeHeroCard(
                                 nextAlarm = nextAlarm,
                                 formattedTime = formattedTime,
+                                wakeHour = config.wakeHour,
                                 enabled = config.enabled,
-                                onToggle = ::toggleAlarm
+                                onToggle = ::toggleAlarm,
+                                onPickTime = { showTimePickerDialog = true }
                             )
                         }
                     }
@@ -449,7 +505,6 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                                 sleepEnabled = config.sleepEnabled,
                                 sleepHour = config.sleepHour,
                                 sleepMinute = config.sleepMinute,
-                                sleepMessage = config.sleepMessage,
                                 onToggleSleep = ::toggleSleepAlarm,
                                 onPickSleepTime = { showSleepTimePickerDialog = true }
                             )
@@ -547,9 +602,6 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
     }
 
     if (showEditSleepDialog) {
-        val formattedSleepTime = remember(config.sleepHour, config.sleepMinute) {
-            formatAlarmTime(config.sleepHour, config.sleepMinute)
-        }
         EditWakeAlarmDialog(
             initialTitle = config.sleepMessage,
             initialMessage = config.sleepSubtitle,
@@ -594,14 +646,11 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
         )
     }
 
-    if (showSettingsSheet) {
-        SettingsBottomSheet(
+    if (showSoundsSheet) {
+        SoundsBottomSheet(
             config = config,
             ringtoneTitle = ringtoneTitle,
-            hasNotificationPermission = hasNotificationPermission,
-            hasExactAlarmPermission = hasExactAlarmPermission,
-            hasInstallPermission = hasInstallPermission,
-            onDismiss = { showSettingsSheet = false },
+            onDismiss = { showSoundsSheet = false },
             onVibrateChange = { vibrate ->
                 ReminderPreferences.setVibrate(context, vibrate)
                 config = ReminderPreferences.getConfig(context)
@@ -626,7 +675,17 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
             onSnoozeChange = { minutes ->
                 ReminderPreferences.setSnoozeMinutes(context, minutes)
                 config = ReminderPreferences.getConfig(context)
-            },
+            }
+        )
+    }
+
+    if (showSettingsSheet) {
+        SettingsBottomSheet(
+            config = config,
+            hasNotificationPermission = hasNotificationPermission,
+            hasExactAlarmPermission = hasExactAlarmPermission,
+            hasInstallPermission = hasInstallPermission,
+            onDismiss = { showSettingsSheet = false },
             onGithubRepoChange = { repo ->
                 ReminderPreferences.setGithubRepo(context, repo)
                 config = ReminderPreferences.getConfig(context)
@@ -650,7 +709,10 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HeaderSection(formattedTime: String) {
+private fun HeaderSection(
+    formattedTime: String,
+    wakeHour: Int
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -664,7 +726,7 @@ private fun HeaderSection(formattedTime: String) {
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Despertador diário às $formattedTime",
+                text = "Despertador diário ${timePreposition(wakeHour)} $formattedTime",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -688,20 +750,23 @@ private fun AndaraiClockCard() {
 
     val locale = LocalLocale.current.platformLocale
     val calendar = remember { Calendar.getInstance(bahiaTimeZone) }
-    calendar.timeInMillis = currentMillis
-
-    val hourMin = String.format(
-        locale,
-        "%02d:%02d",
-        calendar.get(Calendar.HOUR_OF_DAY),
-        calendar.get(Calendar.MINUTE)
-    )
-    val seconds = String.format(
-        locale,
-        ":%02d",
-        calendar.get(Calendar.SECOND)
-    )
-    val amPm = if (calendar.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
+    val (hourMin, seconds, amPm) = remember(currentMillis, locale) {
+        calendar.timeInMillis = currentMillis
+        Triple(
+            String.format(
+                locale,
+                "%02d:%02d",
+                calendar.get(Calendar.HOUR_OF_DAY),
+                calendar.get(Calendar.MINUTE)
+            ),
+            String.format(
+                locale,
+                ":%02d",
+                calendar.get(Calendar.SECOND)
+            ),
+            if (calendar.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
+        )
+    }
 
     LiquidGlassCard(
         modifier = Modifier.testTag("andarai_clock_card"),
@@ -905,13 +970,21 @@ private fun CelestialSolarCanvas(
                     else -> 1f
                 }
 
-                // Always keep warm dawn brightness present before sunrise and after sunset
-                drawRect(brush = ambientSkyBrush)
+                val sunLight = (edgeVisibility * elevation).coerceIn(0f, 1f)
+
+                // Slightly dark before sunrise/after sunset, brightening as the sun climbs into the sky
+                val dimAlpha = 0.24f * (1f - sunLight)
+                if (dimAlpha > 0.01f) {
+                    drawRect(color = Color.Black, alpha = dimAlpha)
+                }
+                if (sunLight > 0.01f) {
+                    drawRect(brush = ambientSkyBrush, alpha = sunLight)
+                }
 
                 val sunX = w * (0.93f - 0.86f * progress)
                 val sunY = horizonBaseY + (peakY - horizonBaseY) * elevation
 
-                val bloomAlpha = (0.48f + 0.52f * elevation) * (0.55f + 0.45f * edgeVisibility)
+                val bloomAlpha = (0.14f + 0.86f * sunLight) * edgeVisibility
                 val rayAlpha = edgeVisibility * (0.45f + 0.55f * elevation)
                 val rotationOffsetDeg = progress * 45f
                 val bloomScale = 0.88f + 0.20f * elevation
@@ -982,8 +1055,10 @@ private fun CelestialSolarCanvas(
 private fun NextWakeHeroCard(
     nextAlarm: NextAlarmSummary?,
     formattedTime: String,
+    wakeHour: Int,
     enabled: Boolean,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    onPickTime: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isActive = nextAlarm != null
@@ -1030,6 +1105,7 @@ private fun NextWakeHeroCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(skyBrush)
+                .clickable(onClick = onPickTime)
         ) {
             if (isActive) {
                 CelestialSolarCanvas(
@@ -1069,7 +1145,9 @@ private fun NextWakeHeroCard(
                     Column {
                         Text(
                             text = formatAlarmTime(nextAlarm.hour, nextAlarm.minute),
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = contentColor
                         )
 
@@ -1089,7 +1167,7 @@ private fun NextWakeHeroCard(
                             color = contentColor
                         )
                         Text(
-                            text = "Ative o botão acima para acordar todos os dias às $formattedTime.",
+                            text = "Ative o botão acima para acordar todos os dias ${timePreposition(wakeHour)} $formattedTime.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = contentColor.copy(alpha = 0.85f)
                         )
@@ -1256,7 +1334,11 @@ private fun WakeAlarmControlCard(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.RecordVoiceOver,
-                            contentDescription = "Ouvir frase do despertar",
+                            contentDescription = if (config.customAudioPath.isNotBlank()) {
+                                "Ouvir áudio do despertar"
+                            } else {
+                                "Ouvir frase do despertar"
+                            },
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1279,6 +1361,14 @@ private fun SleepAlarmControlCard(
     val activeGreenBg = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.90f)
     val activeGreenText = MaterialTheme.colorScheme.onTertiaryContainer
     val inactivePillBg = LunarSkyTop.copy(alpha = 0.70f)
+    val cardGradient = remember(config.sleepEnabled) {
+        Brush.verticalGradient(
+            colors = listOf(
+                LunarSkyTop.copy(alpha = if (config.sleepEnabled) 0.55f else 0.38f),
+                LunarSkyMid.copy(alpha = if (config.sleepEnabled) 0.65f else 0.45f)
+            )
+        )
+    }
 
     LiquidGlassCard(
         modifier = modifier
@@ -1293,14 +1383,7 @@ private fun SleepAlarmControlCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            LunarSkyTop.copy(alpha = if (config.sleepEnabled) 0.55f else 0.38f),
-                            LunarSkyMid.copy(alpha = if (config.sleepEnabled) 0.65f else 0.45f)
-                        )
-                    )
-                )
+                .background(cardGradient)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -1601,16 +1684,25 @@ private fun AlarmPreferencesCard(
                         onClick = onPreviewSpeech,
                         shape = GlassPillShape,
                         modifier = Modifier
+                            .weight(1f)
                             .height(48.dp)
                             .testTag("settings_preview_voice_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.RecordVoiceOver,
+                            imageVector = if (config.customAudioPath.isNotBlank()) {
+                                Icons.Rounded.GraphicEq
+                            } else {
+                                Icons.Rounded.RecordVoiceOver
+                            },
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = stringResource(R.string.listen_preview_label))
+                        Text(
+                            text = stringResource(R.string.listen_short_label),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     if (config.customAudioPath.isNotBlank()) {
@@ -2180,6 +2272,8 @@ private fun formatAlarmTime(hour: Int, minute: Int): String {
     return String.format(Locale.getDefault(), "%02d:%02d", hour, minute)
 }
 
+private fun timePreposition(hour: Int): String = if (hour == 1) "à" else "às"
+
 private fun buildCountdownText(hours: Long, minutes: Long): String {
     return when {
         hours == 0L && minutes <= 1L -> "toca em menos de 1 min"
@@ -2263,16 +2357,18 @@ private fun openBatteryOptimizationSettings(context: Context) {
 private fun BottomSettingsBar(
     isSchedulesOpen: Boolean,
     isThemeOpen: Boolean,
+    isSoundsOpen: Boolean,
     isSettingsOpen: Boolean,
     onOpenSchedules: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenSounds: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         LiquidGlassPill(
@@ -2287,9 +2383,9 @@ private fun BottomSettingsBar(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 BottomBarDockItem(
                     icon = Icons.Rounded.Schedule,
@@ -2302,10 +2398,19 @@ private fun BottomSettingsBar(
 
                 BottomBarDockItem(
                     icon = Icons.Rounded.Palette,
-                    label = "Tema",
+                    label = "Temas",
                     selected = isThemeOpen,
                     testTag = "bottom_theme_button",
                     onClick = onOpenTheme,
+                    modifier = Modifier.weight(1f)
+                )
+
+                BottomBarDockItem(
+                    icon = Icons.Rounded.MusicNote,
+                    label = "Sons",
+                    selected = isSoundsOpen,
+                    testTag = "bottom_sounds_button",
+                    onClick = onOpenSounds,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -2315,7 +2420,7 @@ private fun BottomSettingsBar(
                     selected = isSettingsOpen,
                     testTag = "bottom_settings_button",
                     onClick = onOpenSettings,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1.18f)
                 )
             }
         }
@@ -2345,7 +2450,7 @@ private fun BottomBarDockItem(
             .background(if (selected) activeBg else Color.Transparent)
             .clickable(onClick = onClick)
             .testTag(testTag)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -2452,6 +2557,7 @@ private fun ThemeBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -2477,7 +2583,7 @@ private fun ThemeBottomSheet(
                     }
                 }
                 Text(
-                    text = "Tema",
+                    text = "Temas",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -2493,19 +2599,81 @@ private fun ThemeBottomSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsBottomSheet(
+private fun SoundsBottomSheet(
     config: WakeAlarmConfig,
     ringtoneTitle: String,
-    hasNotificationPermission: Boolean,
-    hasExactAlarmPermission: Boolean,
-    hasInstallPermission: Boolean,
     onDismiss: () -> Unit,
     onVibrateChange: (Boolean) -> Unit,
     onSpeakPhraseChange: (Boolean) -> Unit,
     onPreviewSpeech: () -> Unit,
     onPickCustomAudio: () -> Unit,
     onRemoveCustomAudio: () -> Unit,
-    onSnoozeChange: (Int) -> Unit,
+    onSnoozeChange: (Int) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LiquidGlassPill(
+                    shape = CircleShape,
+                    tintColor = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Text(
+                    text = "Sons",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            AlarmPreferencesCard(
+                config = config,
+                ringtoneTitle = ringtoneTitle,
+                onVibrateChange = onVibrateChange,
+                onSpeakPhraseChange = onSpeakPhraseChange,
+                onPreviewSpeech = onPreviewSpeech,
+                onPickCustomAudio = onPickCustomAudio,
+                onRemoveCustomAudio = onRemoveCustomAudio,
+                onSnoozeChange = onSnoozeChange
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsBottomSheet(
+    config: WakeAlarmConfig,
+    hasNotificationPermission: Boolean,
+    hasExactAlarmPermission: Boolean,
+    hasInstallPermission: Boolean,
+    onDismiss: () -> Unit,
     onGithubRepoChange: (String) -> Unit,
     onRequestNotifications: () -> Unit,
     onConfigureExactAlarm: () -> Unit,
@@ -2555,17 +2723,6 @@ private fun SettingsBottomSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-
-                AlarmPreferencesCard(
-                    config = config,
-                    ringtoneTitle = ringtoneTitle,
-                    onVibrateChange = onVibrateChange,
-                    onSpeakPhraseChange = onSpeakPhraseChange,
-                    onPreviewSpeech = onPreviewSpeech,
-                    onPickCustomAudio = onPickCustomAudio,
-                    onRemoveCustomAudio = onRemoveCustomAudio,
-                    onSnoozeChange = onSnoozeChange
-                )
 
                 SystemReliabilityCard(
                     hasNotificationPermission = hasNotificationPermission,
@@ -2693,7 +2850,7 @@ private fun AppUpdaterCard(
                     } else {
                         android.widget.Toast.makeText(
                             context,
-                            "Permita a instalação de fontes desconhecidas para prosseguir com a atualização.",
+                            "Permita a instalação de apps desconhecidos para prosseguir com a atualização.",
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                         openInstallPackagesSettings(context)
@@ -2948,7 +3105,7 @@ private fun EditGithubRepoDialog(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Digite o nome no formato usuario/repositorio ou cole o link do GitHub.",
+                    text = "Digite o nome no formato usuário/repositório ou cole o link do GitHub.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2959,10 +3116,10 @@ private fun EditGithubRepoDialog(
                         repoText = it
                         showError = false
                     },
-                    label = { Text("usuario/repositorio") },
+                    label = { Text("usuário/repositório") },
                     isError = showError,
                     supportingText = if (showError) {
-                        { Text("Use o formato usuario/repositorio") }
+                        { Text("Use o formato usuário/repositório") }
                     } else {
                         null
                     },
@@ -3008,6 +3165,75 @@ private fun EditGithubRepoDialog(
     }
 }
 
+private data class ThemeTileSpec(
+    val style: AppThemeStyle,
+    val icon: ImageVector,
+    val swatchBrush: Brush
+)
+
+private val ThemeTilePairs: List<List<ThemeTileSpec>> = listOf(
+    ThemeTileSpec(
+        style = AppThemeStyle.POR_DO_SOL,
+        icon = Icons.Rounded.WbTwilight,
+        swatchBrush = Brush.linearGradient(listOf(SunrisePrimary, DuskSecondary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.OCEANO,
+        icon = Icons.Rounded.Water,
+        swatchBrush = Brush.linearGradient(listOf(OceanDarkPrimary, OceanLightPrimary, OceanDarkSecondary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.FLORESTA,
+        icon = Icons.Rounded.Park,
+        swatchBrush = Brush.linearGradient(listOf(ForestDarkPrimary, ForestLightPrimary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.INVERNO,
+        icon = Icons.Rounded.AcUnit,
+        swatchBrush = Brush.linearGradient(listOf(WinterDarkPrimary, WinterLightPrimary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.CRISTAL,
+        icon = Icons.Rounded.Diamond,
+        swatchBrush = Brush.linearGradient(listOf(CrystalLightPrimary, CrystalDarkSecondary, CrystalLightTertiary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.LAVA,
+        icon = Icons.Rounded.LocalFireDepartment,
+        swatchBrush = Brush.linearGradient(listOf(LavaDarkPrimary, LavaLightPrimary, LavaDarkSecondary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.AURORA,
+        icon = Icons.Rounded.AutoAwesome,
+        swatchBrush = Brush.linearGradient(listOf(AuroraDarkPrimary, AuroraDarkSecondary, AuroraDarkTertiary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.OURO,
+        icon = Icons.Rounded.WorkspacePremium,
+        swatchBrush = Brush.linearGradient(listOf(GoldDarkPrimary, GoldLightPrimary, GoldDarkSecondary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.LAVANDA,
+        icon = Icons.Rounded.Spa,
+        swatchBrush = Brush.linearGradient(listOf(LavenderDarkPrimary, LavenderLightPrimary, LavenderDarkSecondary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.CEU_NOTURNO,
+        icon = Icons.Rounded.NightsStay,
+        swatchBrush = Brush.linearGradient(listOf(MidnightDarkPrimary, MidnightLightPrimary, LunarMoonHalo))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.ESMERALDA,
+        icon = Icons.Rounded.Eco,
+        swatchBrush = Brush.linearGradient(listOf(EmeraldDarkPrimary, EmeraldLightPrimary, EmeraldDarkSecondary))
+    ),
+    ThemeTileSpec(
+        style = AppThemeStyle.SAKURA,
+        icon = Icons.Rounded.LocalFlorist,
+        swatchBrush = Brush.linearGradient(listOf(SakuraDarkPrimary, SakuraLightPrimary, SakuraDarkSecondary))
+    )
+).chunked(2)
+
 @Composable
 private fun ThemeSelectionCard(
     selectedTheme: AppThemeStyle,
@@ -3041,48 +3267,20 @@ private fun ThemeSelectionCard(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ThemeOptionTile(
-                    style = AppThemeStyle.POR_DO_SOL,
-                    icon = Icons.Rounded.WbTwilight,
-                    gradientColors = listOf(SunrisePrimary, DuskSecondary),
-                    selected = selectedTheme == AppThemeStyle.POR_DO_SOL,
-                    onClick = { onThemeSelected(AppThemeStyle.POR_DO_SOL) },
-                    modifier = Modifier.weight(1f)
-                )
-                ThemeOptionTile(
-                    style = AppThemeStyle.OCEANO,
-                    icon = Icons.Rounded.Water,
-                    gradientColors = listOf(OceanDarkPrimary, OceanLightPrimary, OceanDarkSecondary),
-                    selected = selectedTheme == AppThemeStyle.OCEANO,
-                    onClick = { onThemeSelected(AppThemeStyle.OCEANO) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ThemeOptionTile(
-                    style = AppThemeStyle.FLORESTA,
-                    icon = Icons.Rounded.Park,
-                    gradientColors = listOf(ForestDarkPrimary, ForestLightPrimary),
-                    selected = selectedTheme == AppThemeStyle.FLORESTA,
-                    onClick = { onThemeSelected(AppThemeStyle.FLORESTA) },
-                    modifier = Modifier.weight(1f)
-                )
-                ThemeOptionTile(
-                    style = AppThemeStyle.INVERNO,
-                    icon = Icons.Rounded.AcUnit,
-                    gradientColors = listOf(WinterDarkPrimary, WinterLightPrimary),
-                    selected = selectedTheme == AppThemeStyle.INVERNO,
-                    onClick = { onThemeSelected(AppThemeStyle.INVERNO) },
-                    modifier = Modifier.weight(1f)
-                )
+            ThemeTilePairs.forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { spec ->
+                        ThemeOptionTile(
+                            spec = spec,
+                            selected = selectedTheme == spec.style,
+                            onClick = { onThemeSelected(spec.style) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
     }
@@ -3090,32 +3288,29 @@ private fun ThemeSelectionCard(
 
 @Composable
 private fun ThemeOptionTile(
-    style: AppThemeStyle,
-    icon: ImageVector,
-    gradientColors: List<Color>,
+    spec: ThemeTileSpec,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val borderColor = if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
+    val borderStroke = remember(selected, borderColor) {
+        BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor)
+    }
+
     Surface(
         onClick = onClick,
         modifier = modifier
             .defaultMinSize(minHeight = 96.dp)
-            .testTag("theme_option_${style.key}"),
+            .testTag("theme_option_${spec.style.key}"),
         shape = GlassNestedShape,
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            colorScheme.primaryContainer.copy(alpha = 0.55f)
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            colorScheme.surfaceVariant.copy(alpha = 0.35f)
         },
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            }
-        )
+        border = borderStroke
     ) {
         Column(
             modifier = Modifier
@@ -3128,25 +3323,25 @@ private fun ThemeOptionTile(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(gradientColors)),
+                    .background(spec.swatchBrush),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = icon,
-                    contentDescription = style.label,
+                    imageVector = spec.icon,
+                    contentDescription = spec.style.label,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
             }
 
             Text(
-                text = style.label,
+                text = spec.style.label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    colorScheme.onPrimaryContainer
                 } else {
-                    MaterialTheme.colorScheme.onSurface
+                    colorScheme.onSurface
                 },
                 textAlign = TextAlign.Center,
                 maxLines = 1,

@@ -76,19 +76,26 @@ object ReminderScheduler {
         scheduleExactAlarmClock(context, alarmManager, triggerAtMillis, sleepPendingIntent)
     }
 
-    fun scheduleSnooze(context: Context, minutes: Int) {
+    fun scheduleSnooze(
+        context: Context,
+        minutes: Int,
+        alarmKind: String = KIND_WAKE
+    ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val config = ReminderPreferences.getConfig(context)
         val triggerAtMillis = System.currentTimeMillis() + minutes * 60_000L
+        val isSleep = alarmKind == KIND_SLEEP
+        val snoozeTitle = if (isSleep) "Soneca • ${config.sleepMessage}" else "Soneca • ${config.title}"
+        val snoozeMessage = if (isSleep) config.sleepSubtitle else config.message
 
         val snoozePendingIntent = buildAlarmPendingIntent(
             context = context,
             requestCode = SNOOZE_REQUEST_CODE,
-            title = "Soneca • ${config.title}",
-            message = config.message,
+            title = snoozeTitle,
+            message = snoozeMessage,
             isSnooze = true,
             isTest = false,
-            alarmKind = KIND_WAKE
+            alarmKind = alarmKind
         )
 
         scheduleExactAlarmClock(context, alarmManager, triggerAtMillis, snoozePendingIntent)

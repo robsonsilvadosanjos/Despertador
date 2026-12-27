@@ -86,7 +86,7 @@ private fun CelestialLunarCanvas(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16_000, easing = LinearEasing),
+            animation = tween(durationMillis = 20_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "moonArcProgress"
@@ -137,10 +137,21 @@ private fun CelestialLunarCanvas(
                 )
             }
 
+            // Soft moonlight sky wash that appears as the moon rises
+            val ambientMoonWash = Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to LunarMoonHalo.copy(alpha = 0.16f),
+                    0.6f to LunarMoonHalo.copy(alpha = 0.10f),
+                    1.0f to Color.Transparent
+                ),
+                startY = 0f,
+                endY = h
+            )
+
             // Cached local-origin brushes drawn via translate/scale with zero per-frame allocations
             val haloBrush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.0f to LunarMoonHalo.copy(alpha = 0.40f),
+                    0.0f to LunarMoonHalo.copy(alpha = 0.42f),
                     0.42f to LunarMoonHalo.copy(alpha = 0.16f),
                     1.0f to Color.Transparent
                 ),
@@ -162,6 +173,24 @@ private fun CelestialLunarCanvas(
             val crater3Radius = moonRadius * 0.09f
 
             onDrawBehind {
+                val progress = moonProgressState.value
+                val elevation = sin(progress * PI).toFloat().coerceIn(0f, 1f)
+                val edgeVisibility = when {
+                    progress < 0.05f -> (progress / 0.05f).coerceIn(0f, 1f)
+                    progress > 0.95f -> ((1f - progress) / 0.05f).coerceIn(0f, 1f)
+                    else -> 1f
+                }
+                val moonLight = (edgeVisibility * elevation).coerceIn(0f, 1f)
+
+                // Keep night card slightly darker until the moon rises and illuminates the sky
+                val dimAlpha = 0.26f * (1f - moonLight)
+                if (dimAlpha > 0.01f) {
+                    drawRect(color = Color.Black, alpha = dimAlpha)
+                }
+                if (moonLight > 0.01f) {
+                    drawRect(brush = ambientMoonWash, alpha = moonLight)
+                }
+
                 // Twinkling stars
                 val phase = twinklePhaseState.value
                 for (i in starPoints.indices) {
@@ -175,15 +204,6 @@ private fun CelestialLunarCanvas(
                     )
                 }
 
-                // Moon arc rising from behind the mountain and setting behind it
-                val progress = moonProgressState.value
-                val elevation = sin(progress * PI).toFloat().coerceIn(0f, 1f)
-                val edgeVisibility = when {
-                    progress < 0.05f -> (progress / 0.05f).coerceIn(0f, 1f)
-                    progress > 0.95f -> ((1f - progress) / 0.05f).coerceIn(0f, 1f)
-                    else -> 1f
-                }
-
                 val moonX = w * (0.93f - 0.86f * progress)
                 val moonY = horizonBaseY + (peakY - horizonBaseY) * elevation
                 val haloScale = 0.90f + 0.20f * elevation
@@ -194,7 +214,7 @@ private fun CelestialLunarCanvas(
                             brush = haloBrush,
                             radius = haloBaseRadius,
                             center = Offset.Zero,
-                            alpha = (0.72f + 0.28f * elevation) * (0.35f + 0.65f * edgeVisibility)
+                            alpha = (0.18f + 0.82f * moonLight) * edgeVisibility
                         )
                     }
 
@@ -241,7 +261,6 @@ fun NightSleepHeroCard(
     sleepEnabled: Boolean,
     sleepHour: Int,
     sleepMinute: Int,
-    sleepMessage: String,
     onToggleSleep: (Boolean) -> Unit,
     onPickSleepTime: () -> Unit,
     modifier: Modifier = Modifier
@@ -333,17 +352,11 @@ fun NightSleepHeroCard(
                             color = LunarTextPrimary
                         )
 
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        Text(
-                            text = sleepMessage,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = LunarTextPrimary.copy(alpha = 0.94f)
-                        )
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
                             text = "Todas as noites • $countdown",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = LunarTextSecondary
                         )
                     } else {
@@ -352,8 +365,9 @@ fun NightSleepHeroCard(
                             style = MaterialTheme.typography.headlineSmall,
                             color = LunarTextSecondary
                         )
+                        val sleepPreposition = if (sleepHour == 1) "à" else "às"
                         Text(
-                            text = "Ative o botão acima para lembrar todas as noites às $formattedSleepTime.",
+                            text = "Ative o botão acima para lembrar todas as noites $sleepPreposition $formattedSleepTime.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = LunarTextSecondary.copy(alpha = 0.85f)
                         )

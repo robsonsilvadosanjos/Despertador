@@ -19,6 +19,7 @@ class ReminderReceiver : BroadcastReceiver() {
             action = AlarmService.ACTION_START
             putExtra(AlarmService.EXTRA_TITLE, title)
             putExtra(AlarmService.EXTRA_MESSAGE, message)
+            putExtra(AlarmService.EXTRA_ALARM_KIND, alarmKind)
         }
         try {
             ContextCompat.startForegroundService(context, serviceIntent)

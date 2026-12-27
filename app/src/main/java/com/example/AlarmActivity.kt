@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AlarmOff
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
@@ -71,6 +72,9 @@ class AlarmActivity : ComponentActivity() {
 
     private var alarmTitleState = mutableStateOf("")
     private var alarmMessageState = mutableStateOf("")
+    private var alarmKindState = mutableStateOf(ReminderScheduler.KIND_WAKE)
+    private var snoozeMinutesState = mutableStateOf(5)
+    private var themeStyleState = mutableStateOf(AppThemeStyle.POR_DO_SOL)
 
     private val stopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -90,18 +94,20 @@ class AlarmActivity : ComponentActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
-        val config = ReminderPreferences.getConfig(this)
-        alarmTitleState.value = intent.getStringExtra(AlarmService.EXTRA_TITLE) ?: config.title
-        alarmMessageState.value = intent.getStringExtra(AlarmService.EXTRA_MESSAGE) ?: config.message
+        applyIntentState(intent)
 
         setContent {
             val title by alarmTitleState
             val message by alarmMessageState
-            MyApplicationTheme(themeStyle = config.themeStyle) {
+            val alarmKind by alarmKindState
+            val snoozeMinutes by snoozeMinutesState
+            val themeStyle by themeStyleState
+            MyApplicationTheme(themeStyle = themeStyle) {
                 WakeUpRingScreen(
                     title = title,
                     message = message,
-                    snoozeMinutes = config.snoozeMinutes,
+                    isSleepReminder = alarmKind == ReminderScheduler.KIND_SLEEP,
+                    snoozeMinutes = snoozeMinutes,
                     onDismiss = {
                         val dismissIntent = Intent(this, AlarmService::class.java).apply {
                             action = AlarmService.ACTION_DISMISS
@@ -112,6 +118,7 @@ class AlarmActivity : ComponentActivity() {
                     onSnooze = {
                         val snoozeIntent = Intent(this, AlarmService::class.java).apply {
                             action = AlarmService.ACTION_SNOOZE
+                            putExtra(AlarmService.EXTRA_ALARM_KIND, alarmKind)
                         }
                         startService(snoozeIntent)
                         finish()
@@ -124,9 +131,20 @@ class AlarmActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        applyIntentState(intent)
+    }
+
+    private fun applyIntentState(intent: Intent) {
         val config = ReminderPreferences.getConfig(this)
-        alarmTitleState.value = intent.getStringExtra(AlarmService.EXTRA_TITLE) ?: config.title
-        alarmMessageState.value = intent.getStringExtra(AlarmService.EXTRA_MESSAGE) ?: config.message
+        val kind = intent.getStringExtra(AlarmService.EXTRA_ALARM_KIND) ?: ReminderScheduler.KIND_WAKE
+        val isSleep = kind == ReminderScheduler.KIND_SLEEP
+        alarmKindState.value = kind
+        alarmTitleState.value = intent.getStringExtra(AlarmService.EXTRA_TITLE)
+            ?: if (isSleep) config.sleepMessage else config.title
+        alarmMessageState.value = intent.getStringExtra(AlarmService.EXTRA_MESSAGE)
+            ?: if (isSleep) config.sleepSubtitle else config.message
+        snoozeMinutesState.value = config.snoozeMinutes
+        themeStyleState.value = config.themeStyle
     }
 
     override fun onDestroy() {
@@ -156,6 +174,7 @@ class AlarmActivity : ComponentActivity() {
 private fun WakeUpRingScreen(
     title: String,
     message: String,
+    isSleepReminder: Boolean,
     snoozeMinutes: Int,
     onDismiss: () -> Unit,
     onSnooze: () -> Unit
@@ -211,8 +230,8 @@ private fun WakeUpRingScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.WbSunny,
-                            contentDescription = null,
+                            imageVector = if (isSleepReminder) Icons.Rounded.Bedtime else Icons.Rounded.WbSunny,
+                            contentDescription = if (isSleepReminder) "Ícone de dormir" else "Ícone de despertar",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(56.dp)
                         )
@@ -282,7 +301,7 @@ private fun WakeUpRingScreen(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = stringResource(R.string.dismiss_alarm),
+                        text = if (isSleepReminder) "Desligar Lembrete" else stringResource(R.string.dismiss_alarm),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }

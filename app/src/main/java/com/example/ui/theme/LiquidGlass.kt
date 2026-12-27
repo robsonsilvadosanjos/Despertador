@@ -52,7 +52,7 @@ fun LiquidGlassBackdrop(
     val isDark = isSystemInDarkTheme()
 
     val infiniteTransition = rememberInfiniteTransition(label = "liquidBackdrop")
-    val drift by infiniteTransition.animateFloat(
+    val driftState = infiniteTransition.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -71,6 +71,7 @@ fun LiquidGlassBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    val drift = driftState.value
                     translationX = drift * 22.dp.toPx()
                     translationY = -drift * 14.dp.toPx()
                 }
@@ -177,6 +178,10 @@ fun LiquidGlassCard(
         )
     }
 
+    val borderStroke = remember(borderBrush) {
+        BorderStroke(1.2.dp, borderBrush)
+    }
+
     val glassBodyBrush = remember(tintColor, topBodyAlpha, bottomBodyAlpha) {
         Brush.verticalGradient(
             colors = listOf(
@@ -191,21 +196,23 @@ fun LiquidGlassCard(
         shape = shape,
         color = Color.Transparent,
         shadowElevation = elevation,
-        border = BorderStroke(1.2.dp, borderBrush)
+        border = borderStroke
     ) {
         Box(
             modifier = Modifier
                 .clip(shape)
                 .background(glassBodyBrush)
                 .drawWithCache {
+                    val w = size.width.coerceAtLeast(1f)
+                    val h = size.height.coerceAtLeast(1f)
                     val sheenBrush = Brush.linearGradient(
                         colorStops = arrayOf(
                             0.0f to Color.White.copy(alpha = specularAlpha),
                             0.35f to Color.White.copy(alpha = specularAlpha * 0.28f),
                             0.70f to Color.Transparent
                         ),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width * 0.85f, size.height * 0.65f)
+                        start = Offset.Zero,
+                        end = Offset(w * 0.85f, h * 0.65f)
                     )
 
                     val topGlowBrush = Brush.radialGradient(
@@ -213,8 +220,8 @@ fun LiquidGlassCard(
                             Color.White.copy(alpha = specularAlpha * 0.35f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.30f, 0f),
-                        radius = size.width * 0.55f
+                        center = Offset(w * 0.30f, 0f),
+                        radius = (w * 0.55f).coerceAtLeast(1f)
                     )
 
                     onDrawBehind {
@@ -250,6 +257,10 @@ fun LiquidGlassPill(
         )
     }
 
+    val borderStroke = remember(borderBrush) {
+        BorderStroke(1.dp, borderBrush)
+    }
+
     val bodyBrush = remember(tintColor, isDark) {
         Brush.verticalGradient(
             colors = listOf(
@@ -264,7 +275,7 @@ fun LiquidGlassPill(
         shape = shape,
         color = Color.Transparent,
         shadowElevation = 4.dp,
-        border = BorderStroke(1.dp, borderBrush)
+        border = borderStroke
     ) {
         Box(
             modifier = Modifier

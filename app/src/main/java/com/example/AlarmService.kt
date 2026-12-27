@@ -30,6 +30,7 @@ class AlarmService : Service() {
     private var isDucking = false
     private var currentSpeechText: String? = null
     private var currentCustomAudioPath: String? = null
+    private var currentAlarmKind: String = ReminderScheduler.KIND_WAKE
     private var isAlarmActive = false
 
     private val repeatSpeechRunnable = Runnable {
@@ -59,17 +60,21 @@ class AlarmService : Service() {
             }
             ACTION_SNOOZE -> {
                 val snoozeMinutes = ReminderPreferences.getConfig(this).snoozeMinutes
-                ReminderScheduler.scheduleSnooze(this, snoozeMinutes)
+                val kind = intent.getStringExtra(EXTRA_ALARM_KIND) ?: currentAlarmKind
+                ReminderScheduler.scheduleSnooze(this, snoozeMinutes, kind)
                 stopAlarmAndFinish()
                 return START_NOT_STICKY
             }
             else -> {
                 val config = ReminderPreferences.getConfig(this)
-                val title = intent?.getStringExtra(EXTRA_TITLE) ?: config.title
-                val message = intent?.getStringExtra(EXTRA_MESSAGE) ?: config.message
+                val alarmKind = intent?.getStringExtra(EXTRA_ALARM_KIND) ?: ReminderScheduler.KIND_WAKE
+                val isSleep = alarmKind == ReminderScheduler.KIND_SLEEP
+                val title = intent?.getStringExtra(EXTRA_TITLE) ?: if (isSleep) config.sleepMessage else config.title
+                val message = intent?.getStringExtra(EXTRA_MESSAGE) ?: if (isSleep) config.sleepSubtitle else config.message
 
+                currentAlarmKind = alarmKind
                 createNotificationChannel()
-                val notification = buildAlarmNotification(title, message, config.snoozeMinutes)
+                val notification = buildAlarmNotification(title, message, config.snoozeMinutes, alarmKind)
 
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -92,7 +97,11 @@ class AlarmService : Service() {
                     startVibration()
                 }
                 if (config.speakPhrase) {
-                    val customFile = CustomAudioManager.getValidAudioFile(config.customAudioPath)
+                    val customFile = if (!isSleep) {
+                        CustomAudioManager.getValidAudioFile(config.customAudioPath)
+                    } else {
+                        null
+                    }
                     if (customFile != null) {
                         startCustomAudioLoop(customFile.absolutePath)
                     } else {
@@ -100,7 +109,7 @@ class AlarmService : Service() {
                         startSpeechLoop(phrase)
                     }
                 }
-                launchAlarmScreen(title, message)
+                launchAlarmScreen(title, message, alarmKind)
                 return START_NOT_STICKY
             }
         }
@@ -126,12 +135,14 @@ class AlarmService : Service() {
     private fun buildAlarmNotification(
         title: String,
         message: String,
-        snoozeMinutes: Int
+        snoozeMinutes: Int,
+        alarmKind: String
     ): android.app.Notification {
         val fullScreenIntent = Intent(this, AlarmActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_MESSAGE, message)
+            putExtra(EXTRA_ALARM_KIND, alarmKind)
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
             this,
@@ -152,6 +163,7 @@ class AlarmService : Service() {
 
         val snoozeIntent = Intent(this, AlarmService::class.java).apply {
             action = ACTION_SNOOZE
+            putExtra(EXTRA_ALARM_KIND, alarmKind)
         }
         val snoozePendingIntent = PendingIntent.getService(
             this,
@@ -172,11 +184,11 @@ class AlarmService : Service() {
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
             .addAction(0, "Desligar", dismissPendingIntent)
-            .addAction(0, "Soneca ${snoozeMinutes} min", snoozePendingIntent)
+            .addAction(0, "Soneca $snoozeMinutes min", snoozePendingIntent)
             .build()
     }
 
-    private fun launchAlarmScreen(title: String, message: String) {
+    private fun launchAlarmScreen(title: String, message: String, alarmKind: String) {
         try {
             val activityIntent = Intent(this, AlarmActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -184,6 +196,7 @@ class AlarmService : Service() {
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_MESSAGE, message)
+                putExtra(EXTRA_ALARM_KIND, alarmKind)
             }
             startActivity(activityIntent)
         } catch (_: Exception) {
@@ -441,6 +454,7 @@ class AlarmService : Service() {
         const val ACTION_ALARM_STOPPED = "com.example.action.ALARM_STOPPED"
         const val EXTRA_TITLE = "EXTRA_TITLE"
         const val EXTRA_MESSAGE = "EXTRA_MESSAGE"
+        const val EXTRA_ALARM_KIND = "EXTRA_ALARM_KIND"
         private const val CHANNEL_ID = "wake_alarm_channel_v1"
         private const val NOTIFICATION_ID = 7001
         private const val DUCKED_VOLUME = 0.22f

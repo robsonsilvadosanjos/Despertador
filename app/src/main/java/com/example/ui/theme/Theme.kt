@@ -191,6 +191,374 @@ private val WinterLightColorScheme = lightColorScheme(
     outlineVariant = WinterLightOutlineVariant
 )
 
+private val CrystalDarkColorScheme = darkColorScheme(
+    primary = CrystalDarkPrimary,
+    onPrimary = CrystalDarkOnPrimary,
+    primaryContainer = CrystalDarkPrimaryContainer,
+    onPrimaryContainer = CrystalDarkOnPrimaryContainer,
+    secondary = CrystalDarkSecondary,
+    onSecondary = CrystalDarkOnSecondary,
+    secondaryContainer = CrystalDarkSecondaryContainer,
+    onSecondaryContainer = CrystalDarkOnSecondaryContainer,
+    tertiary = CrystalDarkTertiary,
+    onTertiary = CrystalDarkOnTertiary,
+    tertiaryContainer = CrystalDarkTertiaryContainer,
+    onTertiaryContainer = CrystalDarkOnTertiaryContainer,
+    background = CrystalDarkBackground,
+    onBackground = CrystalDarkOnSurface,
+    surface = CrystalDarkSurface,
+    onSurface = CrystalDarkOnSurface,
+    surfaceVariant = CrystalDarkSurfaceVariant,
+    onSurfaceVariant = CrystalDarkOnSurfaceVariant,
+    outline = CrystalDarkOutline,
+    outlineVariant = CrystalDarkOutlineVariant
+)
+
+private val CrystalLightColorScheme = lightColorScheme(
+    primary = CrystalLightPrimary,
+    onPrimary = CrystalLightOnPrimary,
+    primaryContainer = CrystalLightPrimaryContainer,
+    onPrimaryContainer = CrystalLightOnPrimaryContainer,
+    secondary = CrystalLightSecondary,
+    onSecondary = CrystalLightOnSecondary,
+    secondaryContainer = CrystalLightSecondaryContainer,
+    onSecondaryContainer = CrystalLightOnSecondaryContainer,
+    tertiary = CrystalLightTertiary,
+    onTertiary = CrystalLightOnTertiary,
+    tertiaryContainer = CrystalLightTertiaryContainer,
+    onTertiaryContainer = CrystalLightOnTertiaryContainer,
+    background = CrystalLightBackground,
+    onBackground = CrystalLightOnSurface,
+    surface = CrystalLightSurface,
+    onSurface = CrystalLightOnSurface,
+    surfaceVariant = CrystalLightSurfaceVariant,
+    onSurfaceVariant = CrystalLightOnSurfaceVariant,
+    outline = CrystalLightOutline,
+    outlineVariant = CrystalLightOutlineVariant
+)
+
+private val LavaDarkColorScheme = darkColorScheme(
+    primary = LavaDarkPrimary,
+    onPrimary = LavaDarkOnPrimary,
+    primaryContainer = LavaDarkPrimaryContainer,
+    onPrimaryContainer = LavaDarkOnPrimaryContainer,
+    secondary = LavaDarkSecondary,
+    onSecondary = LavaDarkOnSecondary,
+    secondaryContainer = LavaDarkSecondaryContainer,
+    onSecondaryContainer = LavaDarkOnSecondaryContainer,
+    tertiary = LavaDarkTertiary,
+    onTertiary = LavaDarkOnTertiary,
+    tertiaryContainer = LavaDarkTertiaryContainer,
+    onTertiaryContainer = LavaDarkOnTertiaryContainer,
+    background = LavaDarkBackground,
+    onBackground = LavaDarkOnSurface,
+    surface = LavaDarkSurface,
+    onSurface = LavaDarkOnSurface,
+    surfaceVariant = LavaDarkSurfaceVariant,
+    onSurfaceVariant = LavaDarkOnSurfaceVariant,
+    outline = LavaDarkOutline,
+    outlineVariant = LavaDarkOutlineVariant
+)
+
+private val LavaLightColorScheme = lightColorScheme(
+    primary = LavaLightPrimary,
+    onPrimary = LavaLightOnPrimary,
+    primaryContainer = LavaLightPrimaryContainer,
+    onPrimaryContainer = LavaLightOnPrimaryContainer,
+    secondary = LavaLightSecondary,
+    onSecondary = LavaLightOnSecondary,
+    secondaryContainer = LavaLightSecondaryContainer,
+    onSecondaryContainer = LavaLightOnSecondaryContainer,
+    tertiary = LavaLightTertiary,
+    onTertiary = LavaLightOnTertiary,
+    tertiaryContainer = LavaLightTertiaryContainer,
+    onTertiaryContainer = LavaLightOnTertiaryContainer,
+    background = LavaLightBackground,
+    onBackground = LavaLightOnSurface,
+    surface = LavaLightSurface,
+    onSurface = LavaLightOnSurface,
+    surfaceVariant = LavaLightSurfaceVariant,
+    onSurfaceVariant = LavaLightOnSurfaceVariant,
+    outline = LavaLightOutline,
+    outlineVariant = LavaLightOutlineVariant
+)
+
+private val AuroraDarkColorScheme = darkColorScheme(
+    primary = AuroraDarkPrimary,
+    onPrimary = AuroraDarkOnPrimary,
+    primaryContainer = AuroraDarkPrimaryContainer,
+    onPrimaryContainer = AuroraDarkOnPrimaryContainer,
+    secondary = AuroraDarkSecondary,
+    onSecondary = AuroraDarkOnSecondary,
+    secondaryContainer = AuroraDarkSecondaryContainer,
+    onSecondaryContainer = AuroraDarkOnSecondaryContainer,
+    tertiary = AuroraDarkTertiary,
+    onTertiary = AuroraDarkOnTertiary,
+    tertiaryContainer = AuroraDarkTertiaryContainer,
+    onTertiaryContainer = AuroraDarkOnTertiaryContainer,
+    background = AuroraDarkBackground,
+    onBackground = AuroraDarkOnSurface,
+    surface = AuroraDarkSurface,
+    onSurface = AuroraDarkOnSurface,
+    surfaceVariant = AuroraDarkSurfaceVariant,
+    onSurfaceVariant = AuroraDarkOnSurfaceVariant,
+    outline = AuroraDarkOutline,
+    outlineVariant = AuroraDarkOutlineVariant
+)
+
+private val AuroraLightColorScheme = lightColorScheme(
+    primary = AuroraLightPrimary,
+    onPrimary = AuroraLightOnPrimary,
+    primaryContainer = AuroraLightPrimaryContainer,
+    onPrimaryContainer = AuroraLightOnPrimaryContainer,
+    secondary = AuroraLightSecondary,
+    onSecondary = AuroraLightOnSecondary,
+    secondaryContainer = AuroraLightSecondaryContainer,
+    onSecondaryContainer = AuroraLightOnSecondaryContainer,
+    tertiary = AuroraLightTertiary,
+    onTertiary = AuroraLightOnTertiary,
+    tertiaryContainer = AuroraLightTertiaryContainer,
+    onTertiaryContainer = AuroraLightOnTertiaryContainer,
+    background = AuroraLightBackground,
+    onBackground = AuroraLightOnSurface,
+    surface = AuroraLightSurface,
+    onSurface = AuroraLightOnSurface,
+    surfaceVariant = AuroraLightSurfaceVariant,
+    onSurfaceVariant = AuroraLightOnSurfaceVariant,
+    outline = AuroraLightOutline,
+    outlineVariant = AuroraLightOutlineVariant
+)
+
+private val GoldDarkColorScheme = darkColorScheme(
+    primary = GoldDarkPrimary,
+    onPrimary = GoldDarkOnPrimary,
+    primaryContainer = GoldDarkPrimaryContainer,
+    onPrimaryContainer = GoldDarkOnPrimaryContainer,
+    secondary = GoldDarkSecondary,
+    onSecondary = GoldDarkOnSecondary,
+    secondaryContainer = GoldDarkSecondaryContainer,
+    onSecondaryContainer = GoldDarkOnSecondaryContainer,
+    tertiary = GoldDarkTertiary,
+    onTertiary = GoldDarkOnTertiary,
+    tertiaryContainer = GoldDarkTertiaryContainer,
+    onTertiaryContainer = GoldDarkOnTertiaryContainer,
+    background = GoldDarkBackground,
+    onBackground = GoldDarkOnSurface,
+    surface = GoldDarkSurface,
+    onSurface = GoldDarkOnSurface,
+    surfaceVariant = GoldDarkSurfaceVariant,
+    onSurfaceVariant = GoldDarkOnSurfaceVariant,
+    outline = GoldDarkOutline,
+    outlineVariant = GoldDarkOutlineVariant
+)
+
+private val GoldLightColorScheme = lightColorScheme(
+    primary = GoldLightPrimary,
+    onPrimary = GoldLightOnPrimary,
+    primaryContainer = GoldLightPrimaryContainer,
+    onPrimaryContainer = GoldLightOnPrimaryContainer,
+    secondary = GoldLightSecondary,
+    onSecondary = GoldLightOnSecondary,
+    secondaryContainer = GoldLightSecondaryContainer,
+    onSecondaryContainer = GoldLightOnSecondaryContainer,
+    tertiary = GoldLightTertiary,
+    onTertiary = GoldLightOnTertiary,
+    tertiaryContainer = GoldLightTertiaryContainer,
+    onTertiaryContainer = GoldLightOnTertiaryContainer,
+    background = GoldLightBackground,
+    onBackground = GoldLightOnSurface,
+    surface = GoldLightSurface,
+    onSurface = GoldLightOnSurface,
+    surfaceVariant = GoldLightSurfaceVariant,
+    onSurfaceVariant = GoldLightOnSurfaceVariant,
+    outline = GoldLightOutline,
+    outlineVariant = GoldLightOutlineVariant
+)
+
+private val LavenderDarkColorScheme = darkColorScheme(
+    primary = LavenderDarkPrimary,
+    onPrimary = LavenderDarkOnPrimary,
+    primaryContainer = LavenderDarkPrimaryContainer,
+    onPrimaryContainer = LavenderDarkOnPrimaryContainer,
+    secondary = LavenderDarkSecondary,
+    onSecondary = LavenderDarkOnSecondary,
+    secondaryContainer = LavenderDarkSecondaryContainer,
+    onSecondaryContainer = LavenderDarkOnSecondaryContainer,
+    tertiary = LavenderDarkTertiary,
+    onTertiary = LavenderDarkOnTertiary,
+    tertiaryContainer = LavenderDarkTertiaryContainer,
+    onTertiaryContainer = LavenderDarkOnTertiaryContainer,
+    background = LavenderDarkBackground,
+    onBackground = LavenderDarkOnSurface,
+    surface = LavenderDarkSurface,
+    onSurface = LavenderDarkOnSurface,
+    surfaceVariant = LavenderDarkSurfaceVariant,
+    onSurfaceVariant = LavenderDarkOnSurfaceVariant,
+    outline = LavenderDarkOutline,
+    outlineVariant = LavenderDarkOutlineVariant
+)
+
+private val LavenderLightColorScheme = lightColorScheme(
+    primary = LavenderLightPrimary,
+    onPrimary = LavenderLightOnPrimary,
+    primaryContainer = LavenderLightPrimaryContainer,
+    onPrimaryContainer = LavenderLightOnPrimaryContainer,
+    secondary = LavenderLightSecondary,
+    onSecondary = LavenderLightOnSecondary,
+    secondaryContainer = LavenderLightSecondaryContainer,
+    onSecondaryContainer = LavenderLightOnSecondaryContainer,
+    tertiary = LavenderLightTertiary,
+    onTertiary = LavenderLightOnTertiary,
+    tertiaryContainer = LavenderLightTertiaryContainer,
+    onTertiaryContainer = LavenderLightOnTertiaryContainer,
+    background = LavenderLightBackground,
+    onBackground = LavenderLightOnSurface,
+    surface = LavenderLightSurface,
+    onSurface = LavenderLightOnSurface,
+    surfaceVariant = LavenderLightSurfaceVariant,
+    onSurfaceVariant = LavenderLightOnSurfaceVariant,
+    outline = LavenderLightOutline,
+    outlineVariant = LavenderLightOutlineVariant
+)
+
+private val MidnightDarkColorScheme = darkColorScheme(
+    primary = MidnightDarkPrimary,
+    onPrimary = MidnightDarkOnPrimary,
+    primaryContainer = MidnightDarkPrimaryContainer,
+    onPrimaryContainer = MidnightDarkOnPrimaryContainer,
+    secondary = MidnightDarkSecondary,
+    onSecondary = MidnightDarkOnSecondary,
+    secondaryContainer = MidnightDarkSecondaryContainer,
+    onSecondaryContainer = MidnightDarkOnSecondaryContainer,
+    tertiary = MidnightDarkTertiary,
+    onTertiary = MidnightDarkOnTertiary,
+    tertiaryContainer = MidnightDarkTertiaryContainer,
+    onTertiaryContainer = MidnightDarkOnTertiaryContainer,
+    background = MidnightDarkBackground,
+    onBackground = MidnightDarkOnSurface,
+    surface = MidnightDarkSurface,
+    onSurface = MidnightDarkOnSurface,
+    surfaceVariant = MidnightDarkSurfaceVariant,
+    onSurfaceVariant = MidnightDarkOnSurfaceVariant,
+    outline = MidnightDarkOutline,
+    outlineVariant = MidnightDarkOutlineVariant
+)
+
+private val MidnightLightColorScheme = lightColorScheme(
+    primary = MidnightLightPrimary,
+    onPrimary = MidnightLightOnPrimary,
+    primaryContainer = MidnightLightPrimaryContainer,
+    onPrimaryContainer = MidnightLightOnPrimaryContainer,
+    secondary = MidnightLightSecondary,
+    onSecondary = MidnightLightOnSecondary,
+    secondaryContainer = MidnightLightSecondaryContainer,
+    onSecondaryContainer = MidnightLightOnSecondaryContainer,
+    tertiary = MidnightLightTertiary,
+    onTertiary = MidnightLightOnTertiary,
+    tertiaryContainer = MidnightLightTertiaryContainer,
+    onTertiaryContainer = MidnightLightOnTertiaryContainer,
+    background = MidnightLightBackground,
+    onBackground = MidnightLightOnSurface,
+    surface = MidnightLightSurface,
+    onSurface = MidnightLightOnSurface,
+    surfaceVariant = MidnightLightSurfaceVariant,
+    onSurfaceVariant = MidnightLightOnSurfaceVariant,
+    outline = MidnightLightOutline,
+    outlineVariant = MidnightLightOutlineVariant
+)
+
+private val EmeraldDarkColorScheme = darkColorScheme(
+    primary = EmeraldDarkPrimary,
+    onPrimary = EmeraldDarkOnPrimary,
+    primaryContainer = EmeraldDarkPrimaryContainer,
+    onPrimaryContainer = EmeraldDarkOnPrimaryContainer,
+    secondary = EmeraldDarkSecondary,
+    onSecondary = EmeraldDarkOnSecondary,
+    secondaryContainer = EmeraldDarkSecondaryContainer,
+    onSecondaryContainer = EmeraldDarkOnSecondaryContainer,
+    tertiary = EmeraldDarkTertiary,
+    onTertiary = EmeraldDarkOnTertiary,
+    tertiaryContainer = EmeraldDarkTertiaryContainer,
+    onTertiaryContainer = EmeraldDarkOnTertiaryContainer,
+    background = EmeraldDarkBackground,
+    onBackground = EmeraldDarkOnSurface,
+    surface = EmeraldDarkSurface,
+    onSurface = EmeraldDarkOnSurface,
+    surfaceVariant = EmeraldDarkSurfaceVariant,
+    onSurfaceVariant = EmeraldDarkOnSurfaceVariant,
+    outline = EmeraldDarkOutline,
+    outlineVariant = EmeraldDarkOutlineVariant
+)
+
+private val EmeraldLightColorScheme = lightColorScheme(
+    primary = EmeraldLightPrimary,
+    onPrimary = EmeraldLightOnPrimary,
+    primaryContainer = EmeraldLightPrimaryContainer,
+    onPrimaryContainer = EmeraldLightOnPrimaryContainer,
+    secondary = EmeraldLightSecondary,
+    onSecondary = EmeraldLightOnSecondary,
+    secondaryContainer = EmeraldLightSecondaryContainer,
+    onSecondaryContainer = EmeraldLightOnSecondaryContainer,
+    tertiary = EmeraldLightTertiary,
+    onTertiary = EmeraldLightOnTertiary,
+    tertiaryContainer = EmeraldLightTertiaryContainer,
+    onTertiaryContainer = EmeraldLightOnTertiaryContainer,
+    background = EmeraldLightBackground,
+    onBackground = EmeraldLightOnSurface,
+    surface = EmeraldLightSurface,
+    onSurface = EmeraldLightOnSurface,
+    surfaceVariant = EmeraldLightSurfaceVariant,
+    onSurfaceVariant = EmeraldLightOnSurfaceVariant,
+    outline = EmeraldLightOutline,
+    outlineVariant = EmeraldLightOutlineVariant
+)
+
+private val SakuraDarkColorScheme = darkColorScheme(
+    primary = SakuraDarkPrimary,
+    onPrimary = SakuraDarkOnPrimary,
+    primaryContainer = SakuraDarkPrimaryContainer,
+    onPrimaryContainer = SakuraDarkOnPrimaryContainer,
+    secondary = SakuraDarkSecondary,
+    onSecondary = SakuraDarkOnSecondary,
+    secondaryContainer = SakuraDarkSecondaryContainer,
+    onSecondaryContainer = SakuraDarkOnSecondaryContainer,
+    tertiary = SakuraDarkTertiary,
+    onTertiary = SakuraDarkOnTertiary,
+    tertiaryContainer = SakuraDarkTertiaryContainer,
+    onTertiaryContainer = SakuraDarkOnTertiaryContainer,
+    background = SakuraDarkBackground,
+    onBackground = SakuraDarkOnSurface,
+    surface = SakuraDarkSurface,
+    onSurface = SakuraDarkOnSurface,
+    surfaceVariant = SakuraDarkSurfaceVariant,
+    onSurfaceVariant = SakuraDarkOnSurfaceVariant,
+    outline = SakuraDarkOutline,
+    outlineVariant = SakuraDarkOutlineVariant
+)
+
+private val SakuraLightColorScheme = lightColorScheme(
+    primary = SakuraLightPrimary,
+    onPrimary = SakuraLightOnPrimary,
+    primaryContainer = SakuraLightPrimaryContainer,
+    onPrimaryContainer = SakuraLightOnPrimaryContainer,
+    secondary = SakuraLightSecondary,
+    onSecondary = SakuraLightOnSecondary,
+    secondaryContainer = SakuraLightSecondaryContainer,
+    onSecondaryContainer = SakuraLightOnSecondaryContainer,
+    tertiary = SakuraLightTertiary,
+    onTertiary = SakuraLightOnTertiary,
+    tertiaryContainer = SakuraLightTertiaryContainer,
+    onTertiaryContainer = SakuraLightOnTertiaryContainer,
+    background = SakuraLightBackground,
+    onBackground = SakuraLightOnSurface,
+    surface = SakuraLightSurface,
+    onSurface = SakuraLightOnSurface,
+    surfaceVariant = SakuraLightSurfaceVariant,
+    onSurfaceVariant = SakuraLightOnSurfaceVariant,
+    outline = SakuraLightOutline,
+    outlineVariant = SakuraLightOutlineVariant
+)
+
 @Composable
 fun MyApplicationTheme(
     themeStyle: AppThemeStyle = AppThemeStyle.POR_DO_SOL,
@@ -202,6 +570,14 @@ fun MyApplicationTheme(
         AppThemeStyle.OCEANO -> if (darkTheme) OceanDarkColorScheme else OceanLightColorScheme
         AppThemeStyle.FLORESTA -> if (darkTheme) ForestDarkColorScheme else ForestLightColorScheme
         AppThemeStyle.INVERNO -> if (darkTheme) WinterDarkColorScheme else WinterLightColorScheme
+        AppThemeStyle.CRISTAL -> if (darkTheme) CrystalDarkColorScheme else CrystalLightColorScheme
+        AppThemeStyle.LAVA -> if (darkTheme) LavaDarkColorScheme else LavaLightColorScheme
+        AppThemeStyle.AURORA -> if (darkTheme) AuroraDarkColorScheme else AuroraLightColorScheme
+        AppThemeStyle.OURO -> if (darkTheme) GoldDarkColorScheme else GoldLightColorScheme
+        AppThemeStyle.LAVANDA -> if (darkTheme) LavenderDarkColorScheme else LavenderLightColorScheme
+        AppThemeStyle.CEU_NOTURNO -> if (darkTheme) MidnightDarkColorScheme else MidnightLightColorScheme
+        AppThemeStyle.ESMERALDA -> if (darkTheme) EmeraldDarkColorScheme else EmeraldLightColorScheme
+        AppThemeStyle.SAKURA -> if (darkTheme) SakuraDarkColorScheme else SakuraLightColorScheme
     }
 
     MaterialTheme(

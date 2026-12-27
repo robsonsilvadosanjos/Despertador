@@ -29,7 +29,10 @@ class MainActivity : ComponentActivity() {
         checkAndRequestPermissions()
 
         setContent {
-            val themeStyle by ReminderPreferences.themeFlow(this).collectAsStateWithLifecycle()
+            val themeFlow = androidx.compose.runtime.remember {
+                ReminderPreferences.themeFlow(applicationContext)
+            }
+            val themeStyle by themeFlow.collectAsStateWithLifecycle()
             MyApplicationTheme(themeStyle = themeStyle) {
                 ReminderScreen()
             }

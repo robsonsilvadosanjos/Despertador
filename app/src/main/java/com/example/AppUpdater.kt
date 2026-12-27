@@ -55,7 +55,7 @@ object AppUpdater {
         val segments = cleanRepo.split("/")
         if (segments.size != 2 || segments.any { it.isBlank() || it.contains("..") }) {
             return@withContext UpdateCheckResult.Error(
-                "Informe um repositório válido no formato usuario/repositorio."
+                "Informe um repositório válido no formato usuário/repositório."
             )
         }
 
