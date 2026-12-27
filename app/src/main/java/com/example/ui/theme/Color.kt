@@ -159,6 +159,23 @@ val SolarCrimsonDusk = Color(0xFFE65324)
 val SolarWarmBloom = Color(0xFFFFBD59)
 
 // ==========================================
+// Efeitos Lunares Noturnos (Hora de Dormir)
+// ==========================================
+val LunarSkyTop = Color(0xFF0A1024)
+val LunarSkyMid = Color(0xFF152244)
+val LunarSkyHorizon = Color(0xFF233561)
+val LunarMoonCore = Color(0xFFFFFCEB)
+val LunarMoonShade = Color(0xFFD8E4FF)
+val LunarMoonHalo = Color(0xFF8AB4FF)
+val LunarCrater = Color(0xFFB5C7EC)
+val LunarStarWhite = Color(0xFFF2F6FF)
+val LunarBackHill = Color(0xFF101B38)
+val LunarFrontHill = Color(0xFF080E20)
+val LunarTextPrimary = Color(0xFFF4F7FF)
+val LunarTextSecondary = Color(0xFFC2CEEE)
+val LunarAccentBorder = Color(0xFF7CA7FF)
+
+// ==========================================
 // Tema 4: Inverno (Gelo & Neve)
 // ==========================================
 val WinterLightBackground = Color(0xFFF3F7FC)

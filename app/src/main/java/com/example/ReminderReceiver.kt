@@ -10,6 +10,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val config = ReminderPreferences.getConfig(context)
         val isSnooze = intent.getBooleanExtra("IS_SNOOZE", false)
         val isTest = intent.getBooleanExtra("IS_TEST", false)
+        val alarmKind = intent.getStringExtra("ALARM_KIND") ?: ReminderScheduler.KIND_WAKE
 
         val title = intent.getStringExtra("TITLE") ?: config.title
         val message = intent.getStringExtra("MESSAGE") ?: config.message
@@ -26,8 +27,12 @@ class ReminderReceiver : BroadcastReceiver() {
         }
 
         // Reagenda automaticamente para o horário configurado do dia seguinte
-        if (!isTest && !isSnooze && config.enabled) {
-            ReminderScheduler.scheduleDailyWakeAlarm(context)
+        if (!isTest && !isSnooze) {
+            if (alarmKind == ReminderScheduler.KIND_SLEEP && config.sleepEnabled) {
+                ReminderScheduler.scheduleDailySleepAlarm(context)
+            } else if (alarmKind == ReminderScheduler.KIND_WAKE && config.enabled) {
+                ReminderScheduler.scheduleDailyWakeAlarm(context)
+            }
         }
     }
 }

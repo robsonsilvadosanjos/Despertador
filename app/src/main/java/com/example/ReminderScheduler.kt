@@ -20,8 +20,11 @@ data class NextAlarmSummary(
 object ReminderScheduler {
     const val WAKE_HOUR = 7
     const val WAKE_MINUTE = 0
+    const val KIND_WAKE = "WAKE"
+    const val KIND_SLEEP = "SLEEP"
     private const val ALARM_REQUEST_CODE = 700
     private const val SNOOZE_REQUEST_CODE = 701
+    private const val SLEEP_REQUEST_CODE = 703
 
     fun scheduleAlarms(context: Context) {
         val config = ReminderPreferences.getConfig(context)
@@ -29,6 +32,11 @@ object ReminderScheduler {
             scheduleDailyWakeAlarm(context)
         } else {
             cancelDailyWakeAlarm(context)
+        }
+        if (config.sleepEnabled) {
+            scheduleDailySleepAlarm(context)
+        } else {
+            cancelDailySleepAlarm(context)
         }
     }
 
@@ -43,10 +51,29 @@ object ReminderScheduler {
             title = config.title,
             message = config.message,
             isSnooze = false,
-            isTest = false
+            isTest = false,
+            alarmKind = KIND_WAKE
         )
 
         scheduleExactAlarmClock(context, alarmManager, triggerAtMillis, alarmPendingIntent)
+    }
+
+    fun scheduleDailySleepAlarm(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val config = ReminderPreferences.getConfig(context)
+        val triggerAtMillis = nextTriggerMillis(config.sleepHour, config.sleepMinute)
+
+        val sleepPendingIntent = buildAlarmPendingIntent(
+            context = context,
+            requestCode = SLEEP_REQUEST_CODE,
+            title = config.sleepMessage,
+            message = "Descanse bem para acordar renovado!",
+            isSnooze = false,
+            isTest = false,
+            alarmKind = KIND_SLEEP
+        )
+
+        scheduleExactAlarmClock(context, alarmManager, triggerAtMillis, sleepPendingIntent)
     }
 
     fun scheduleSnooze(context: Context, minutes: Int) {
@@ -60,7 +87,8 @@ object ReminderScheduler {
             title = "Soneca • ${config.title}",
             message = config.message,
             isSnooze = true,
-            isTest = false
+            isTest = false,
+            alarmKind = KIND_WAKE
         )
 
         scheduleExactAlarmClock(context, alarmManager, triggerAtMillis, snoozePendingIntent)
@@ -75,7 +103,24 @@ object ReminderScheduler {
             title = config.title,
             message = config.message,
             isSnooze = false,
-            isTest = false
+            isTest = false,
+            alarmKind = KIND_WAKE
+        )
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
+    }
+
+    fun cancelDailySleepAlarm(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val config = ReminderPreferences.getConfig(context)
+        val pendingIntent = buildAlarmPendingIntent(
+            context = context,
+            requestCode = SLEEP_REQUEST_CODE,
+            title = config.sleepMessage,
+            message = "Descanse bem para acordar renovado!",
+            isSnooze = false,
+            isTest = false,
+            alarmKind = KIND_SLEEP
         )
         alarmManager.cancel(pendingIntent)
         pendingIntent.cancel()
@@ -96,8 +141,25 @@ object ReminderScheduler {
     ): NextAlarmSummary? {
         val config = ReminderPreferences.getConfig(context)
         if (!config.enabled) return null
+        return buildSummary(config.wakeHour, config.wakeMinute, config.title, nowMillis)
+    }
 
-        val triggerMillis = nextTriggerMillis(config.wakeHour, config.wakeMinute, nowMillis)
+    fun getNextSleepSummary(
+        context: Context,
+        nowMillis: Long = System.currentTimeMillis()
+    ): NextAlarmSummary? {
+        val config = ReminderPreferences.getConfig(context)
+        if (!config.sleepEnabled) return null
+        return buildSummary(config.sleepHour, config.sleepMinute, config.sleepMessage, nowMillis)
+    }
+
+    private fun buildSummary(
+        hourOfDay: Int,
+        minuteOfHour: Int,
+        title: String,
+        nowMillis: Long
+    ): NextAlarmSummary {
+        val triggerMillis = nextTriggerMillis(hourOfDay, minuteOfHour, nowMillis)
         val diffMinutes = ((triggerMillis - nowMillis).coerceAtLeast(0L) + 59_999L) / 60_000L
         val hours = diffMinutes / 60L
         val minutes = diffMinutes % 60L
@@ -108,9 +170,9 @@ object ReminderScheduler {
             nowCal.get(Calendar.DAY_OF_YEAR) == triggerCal.get(Calendar.DAY_OF_YEAR)
 
         return NextAlarmSummary(
-            hour = config.wakeHour,
-            minute = config.wakeMinute,
-            title = config.title,
+            hour = hourOfDay,
+            minute = minuteOfHour,
+            title = title,
             triggerTimeMillis = triggerMillis,
             remainingHours = hours,
             remainingMinutes = minutes,
@@ -168,13 +230,15 @@ object ReminderScheduler {
         title: String,
         message: String,
         isSnooze: Boolean,
-        isTest: Boolean
+        isTest: Boolean,
+        alarmKind: String
     ): PendingIntent {
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra("TITLE", title)
             putExtra("MESSAGE", message)
             putExtra("IS_SNOOZE", isSnooze)
             putExtra("IS_TEST", isTest)
+            putExtra("ALARM_KIND", alarmKind)
         }
 
         return PendingIntent.getBroadcast(

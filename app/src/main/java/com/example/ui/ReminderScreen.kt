@@ -51,6 +51,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -192,6 +193,7 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showTimePickerDialog by remember { mutableStateOf(false) }
+    var showSleepTimePickerDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
@@ -236,6 +238,9 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
 
     val nextAlarm = remember(config, nowMillis) {
         ReminderScheduler.getNextAlarmSummary(context, nowMillis)
+    }
+    val nextSleepAlarm = remember(config, nowMillis) {
+        ReminderScheduler.getNextSleepSummary(context, nowMillis)
     }
 
     val previewSpeech = remember(context) {
@@ -321,6 +326,21 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
         )
     }
 
+    fun toggleSleepAlarm(enabled: Boolean) {
+        ReminderPreferences.setSleepEnabled(context, enabled)
+        if (enabled) {
+            ReminderScheduler.scheduleDailySleepAlarm(context)
+        } else {
+            ReminderScheduler.cancelDailySleepAlarm(context)
+        }
+        config = ReminderPreferences.getConfig(context)
+        nowMillis = System.currentTimeMillis()
+        val sleepTimeText = formatAlarmTime(config.sleepHour, config.sleepMinute)
+        showMessage(
+            if (enabled) "Lembrete para dormir às $sleepTimeText ativado!" else "Lembrete para dormir desativado."
+        )
+    }
+
     fun triggerTestAlarm() {
         val testIntent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra("TITLE", config.title)
@@ -375,6 +395,23 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                     }
 
                     item {
+                        AnimatedVisibility(
+                            visible = isVisible,
+                            enter = fadeIn(spring()) + slideInVertically(spring()) { it / 5 }
+                        ) {
+                            NightSleepHeroCard(
+                                sleepSummary = nextSleepAlarm,
+                                sleepEnabled = config.sleepEnabled,
+                                sleepHour = config.sleepHour,
+                                sleepMinute = config.sleepMinute,
+                                sleepMessage = config.sleepMessage,
+                                onToggleSleep = ::toggleSleepAlarm,
+                                onPickSleepTime = { showSleepTimePickerDialog = true }
+                            )
+                        }
+                    }
+
+                    item {
                         WakeAlarmControlCard(
                             config = config,
                             onToggle = ::toggleAlarm,
@@ -390,6 +427,16 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                         QuickActionsCard(
                             formattedTime = formattedTime,
                             onPickTime = { showTimePickerDialog = true }
+                        )
+                    }
+
+                    item {
+                        val formattedSleepTime = remember(config.sleepHour, config.sleepMinute) {
+                            formatAlarmTime(config.sleepHour, config.sleepMinute)
+                        }
+                        SleepQuickActionCard(
+                            formattedSleepTime = formattedSleepTime,
+                            onPickSleepTime = { showSleepTimePickerDialog = true }
                         )
                     }
                 }
@@ -411,6 +458,25 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                 nowMillis = System.currentTimeMillis()
                 val newTimeText = formatAlarmTime(newHour, newMinute)
                 showMessage("Horário alterado e programado para $newTimeText!")
+            }
+        )
+    }
+
+    if (showSleepTimePickerDialog) {
+        WakeTimePickerDialog(
+            title = "Escolher horário de dormir",
+            initialHour = config.sleepHour,
+            initialMinute = config.sleepMinute,
+            onDismiss = { showSleepTimePickerDialog = false },
+            onConfirm = { newHour, newMinute ->
+                ReminderPreferences.setSleepTime(context, newHour, newMinute)
+                ReminderPreferences.setSleepEnabled(context, true)
+                ReminderScheduler.scheduleDailySleepAlarm(context)
+                config = ReminderPreferences.getConfig(context)
+                showSleepTimePickerDialog = false
+                nowMillis = System.currentTimeMillis()
+                val newTimeText = formatAlarmTime(newHour, newMinute)
+                showMessage("Hora de dormir programada para $newTimeText!")
             }
         )
     }
@@ -1530,13 +1596,94 @@ private fun QuickActionsCard(
     }
 }
 
+@Composable
+private fun SleepQuickActionCard(
+    formattedSleepTime: String,
+    onPickSleepTime: () -> Unit
+) {
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("sleep_quick_actions_card"),
+        shape = GlassCardShape,
+        elevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LiquidGlassPill(
+                shape = GlassNestedShape,
+                tintColor = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 56.dp)
+                    .testTag("choose_sleep_time_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onPickSleepTime)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bedtime,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column {
+                            Text(
+                                text = "Escolher horário de dormir",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Toque para alterar a hora de ir dormir",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                    ) {
+                        Text(
+                            text = formattedSleepTime,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WakeTimePickerDialog(
     initialHour: Int,
     initialMinute: Int,
     onDismiss: () -> Unit,
-    onConfirm: (Int, Int) -> Unit
+    onConfirm: (Int, Int) -> Unit,
+    title: String = "Escolher horário de acordar"
 ) {
     val timePickerState = rememberTimePickerState(
         initialHour = initialHour,
@@ -1558,7 +1705,7 @@ private fun WakeTimePickerDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Escolher horário do alarme",
+                    text = title,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth()
