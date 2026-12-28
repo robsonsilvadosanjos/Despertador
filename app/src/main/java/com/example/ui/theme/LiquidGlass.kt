@@ -70,26 +70,26 @@ fun adaptiveFrostedSheetContainerColor(
     val isDark = isSystemInDarkTheme()
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
     val base = if (isDark) {
-        lerp(tintColor, primaryContainer, 0.14f)
+        lerp(tintColor, primaryContainer, 0.12f)
     } else {
-        lerp(Color.White, lerp(tintColor, primaryContainer, 0.25f), 0.32f)
+        lerp(Color.White, lerp(tintColor, primaryContainer, 0.20f), 0.40f)
     }
-    return base.copy(alpha = if (isDark) 0.78f else 0.84f)
+    return base.copy(alpha = if (isDark) 0.94f else 0.96f)
 }
 
 @Composable
 fun adaptiveFrostedScrimColor(): Color {
     val isDark = isSystemInDarkTheme()
-    return Color.Black.copy(alpha = if (isDark) 0.48f else 0.24f)
+    return Color.Black.copy(alpha = if (isDark) 0.52f else 0.32f)
 }
 
 @Composable
 fun AdaptiveFrostedDragHandle() {
     val isDark = isSystemInDarkTheme()
     val handleColor = if (isDark) {
-        Color.White.copy(alpha = 0.34f)
+        Color.White.copy(alpha = 0.38f)
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.30f)
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
     }
     Box(
         modifier = Modifier
@@ -170,7 +170,6 @@ fun LiquidGlassBackdrop(
                     val coreGlowRadius = maxD * 0.48f
                     val coreGlowAlpha = ((if (isDark) 0.16f else 0.18f) * accentIntensity).coerceIn(0f, 0.40f)
 
-                    // Paradas em curva suave para difusão contínua sem banding nem custo de blur
                     val topBrush = Brush.radialGradient(
                         colorStops = arrayOf(
                             0.00f to primary.copy(alpha = topOrbAlpha),
@@ -318,7 +317,6 @@ fun LiquidGlassCard(
                         endY = h
                     )
 
-                    // Reflexo óptico superior e cáustica suave inferior
                     val refractionSheen = Brush.linearGradient(
                         colorStops = arrayOf(
                             0.00f to Color.White.copy(alpha = specularAlpha),
@@ -330,7 +328,6 @@ fun LiquidGlassCard(
                         end = Offset(w * 0.92f, h * 0.85f)
                     )
 
-                    // Chanfro luminoso interno (efeito espessura de vidro Apple)
                     val outline = shape.createOutline(size, layoutDirection, this)
                     val innerBevelBrush = Brush.linearGradient(
                         colorStops = arrayOf(
