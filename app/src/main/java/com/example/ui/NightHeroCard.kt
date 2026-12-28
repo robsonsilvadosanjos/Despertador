@@ -12,20 +12,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -86,7 +82,7 @@ private fun CelestialLunarCanvas(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 20_000, easing = LinearEasing),
+            animation = tween(durationMillis = 30_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "moonArcProgress"
@@ -261,7 +257,6 @@ fun NightSleepHeroCard(
     sleepEnabled: Boolean,
     sleepHour: Int,
     sleepMinute: Int,
-    onToggleSleep: (Boolean) -> Unit,
     onPickSleepTime: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -313,27 +308,8 @@ fun NightSleepHeroCard(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 172.dp)
                     .padding(24.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.Bottom
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Switch(
-                        checked = sleepEnabled,
-                        onCheckedChange = onToggleSleep,
-                        modifier = Modifier.testTag("sleep_alarm_switch"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = LunarMoonCore,
-                            checkedTrackColor = LunarAccentBorder.copy(alpha = 0.75f),
-                            uncheckedThumbColor = LunarTextSecondary,
-                            uncheckedTrackColor = LunarSkyTop.copy(alpha = 0.6f)
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (sleepSummary != null) {
@@ -371,7 +347,7 @@ fun NightSleepHeroCard(
                         )
                         val sleepPreposition = if (sleepHour == 1) "à" else "às"
                         Text(
-                            text = "Ative o botão acima para lembrar todas as noites $sleepPreposition $formattedSleepTime.",
+                            text = "Ative na aba Sons para lembrar todas as noites $sleepPreposition $formattedSleepTime.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = LunarTextSecondary.copy(alpha = 0.85f)
                         )

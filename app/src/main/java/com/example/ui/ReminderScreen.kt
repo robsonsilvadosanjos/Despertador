@@ -494,8 +494,6 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                                 nextAlarm = nextAlarm,
                                 formattedTime = formattedTime,
                                 wakeHour = config.wakeHour,
-                                enabled = config.enabled,
-                                onToggle = ::toggleAlarm,
                                 onPickTime = { showTimePickerDialog = true }
                             )
                         }
@@ -511,38 +509,18 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
                                 sleepEnabled = config.sleepEnabled,
                                 sleepHour = config.sleepHour,
                                 sleepMinute = config.sleepMinute,
-                                onToggleSleep = ::toggleSleepAlarm,
                                 onPickSleepTime = { showSleepTimePickerDialog = true }
                             )
                         }
                     }
 
                     item {
-                        WakeAlarmControlCard(
-                            config = config,
-                            onToggle = ::toggleAlarm,
-                            onEdit = { showEditDialog = true },
-                            onTest = ::triggerTestAlarm,
-                            onPreviewSpeech = {
-                                speakPreview(config.title, config.message)
-                            }
-                        )
-                    }
-
-                    item {
-                        SleepAlarmControlCard(
-                            config = config,
-                            onToggle = ::toggleSleepAlarm,
-                            onEdit = { showEditSleepDialog = true },
-                            onTest = ::triggerTestSleepAlarm,
-                            onPreviewSpeech = {
-                                speakPreview(
-                                    config.sleepMessage,
-                                    config.sleepSubtitle,
-                                    useCustomIfSet = false
-                                )
-                            }
-                        )
+                        AnimatedVisibility(
+                            visible = isVisible,
+                            enter = fadeIn(spring()) + slideInVertically(spring()) { it / 4 }
+                        ) {
+                            DailyInspirationCard(nowMillis = nowMillis)
+                        }
                     }
                 }
             }
@@ -681,6 +659,25 @@ fun ReminderScreen(modifier: Modifier = Modifier) {
             onSnoozeChange = { minutes ->
                 ReminderPreferences.setSnoozeMinutes(context, minutes)
                 config = ReminderPreferences.getConfig(context)
+            },
+            onToggleWake = ::toggleAlarm,
+            onEditWake = {
+                showSoundsSheet = false
+                showEditDialog = true
+            },
+            onTestWake = ::triggerTestAlarm,
+            onToggleSleep = ::toggleSleepAlarm,
+            onEditSleep = {
+                showSoundsSheet = false
+                showEditSleepDialog = true
+            },
+            onTestSleep = ::triggerTestSleepAlarm,
+            onPreviewSleepSpeech = {
+                speakPreview(
+                    config.sleepMessage,
+                    config.sleepSubtitle,
+                    useCustomIfSet = false
+                )
             }
         )
     }
@@ -1062,8 +1059,6 @@ private fun NextWakeHeroCard(
     nextAlarm: NextAlarmSummary?,
     formattedTime: String,
     wakeHour: Int,
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
     onPickTime: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -1125,25 +1120,8 @@ private fun NextWakeHeroCard(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 172.dp)
                     .padding(24.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.Bottom
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Switch(
-                        checked = enabled,
-                        onCheckedChange = onToggle,
-                        modifier = Modifier.testTag("wake_hero_switch"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
 
                 if (nextAlarm != null) {
                     val countdownText = buildCountdownText(nextAlarm.remainingHours, nextAlarm.remainingMinutes)
@@ -1173,7 +1151,7 @@ private fun NextWakeHeroCard(
                             color = contentColor
                         )
                         Text(
-                            text = "Ative o botão acima para acordar todos os dias ${timePreposition(wakeHour)} $formattedTime.",
+                            text = "Ative na aba Sons para acordar todos os dias ${timePreposition(wakeHour)} $formattedTime.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = contentColor.copy(alpha = 0.85f)
                         )
@@ -2643,7 +2621,14 @@ private fun SoundsBottomSheet(
     onPreviewSpeech: () -> Unit,
     onPickCustomAudio: () -> Unit,
     onRemoveCustomAudio: () -> Unit,
-    onSnoozeChange: (Int) -> Unit
+    onSnoozeChange: (Int) -> Unit,
+    onToggleWake: (Boolean) -> Unit,
+    onEditWake: () -> Unit,
+    onTestWake: () -> Unit,
+    onToggleSleep: (Boolean) -> Unit,
+    onEditSleep: () -> Unit,
+    onTestSleep: () -> Unit,
+    onPreviewSleepSpeech: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -2689,6 +2674,22 @@ private fun SoundsBottomSheet(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
+
+            WakeAlarmControlCard(
+                config = config,
+                onToggle = onToggleWake,
+                onEdit = onEditWake,
+                onTest = onTestWake,
+                onPreviewSpeech = onPreviewSpeech
+            )
+
+            SleepAlarmControlCard(
+                config = config,
+                onToggle = onToggleSleep,
+                onEdit = onEditSleep,
+                onTest = onTestSleep,
+                onPreviewSpeech = onPreviewSleepSpeech
+            )
 
             AlarmPreferencesCard(
                 config = config,
