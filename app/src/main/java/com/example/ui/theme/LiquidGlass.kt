@@ -74,7 +74,7 @@ fun adaptiveFrostedSheetContainerColor(
     } else {
         lerp(Color.White, lerp(tintColor, primaryContainer, 0.20f), 0.40f)
     }
-    return base.copy(alpha = if (isDark) 0.94f else 0.96f)
+    return base.copy(alpha = if (isDark) 0.98f else 0.99f)
 }
 
 @Composable
